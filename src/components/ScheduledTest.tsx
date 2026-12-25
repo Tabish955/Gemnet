@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { safeParseLocalStorage, ScheduledItemsArraySchema, type ScheduledItem } from '@/lib/localStorage';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface ScheduledTestProps {
   isOpen: boolean;
@@ -13,16 +14,17 @@ interface ScheduledTestProps {
 }
 
 export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestProps) {
+  const { t } = useLanguage();
   const [scheduled, setScheduled] = useState<ScheduledItem[]>([]);
   const [selectedInterval, setSelectedInterval] = useState<number | null>(null);
 
   const intervals = [
-    { label: '15 min', value: 15 },
-    { label: '30 min', value: 30 },
-    { label: '1 hour', value: 60 },
-    { label: '2 hours', value: 120 },
-    { label: '6 hours', value: 360 },
-    { label: '12 hours', value: 720 },
+    { label: `15 ${t('minLabel')}`, value: 15 },
+    { label: `30 ${t('minLabel')}`, value: 30 },
+    { label: `1 ${t('hourLabel')}`, value: 60 },
+    { label: `2 ${t('hoursLabel')}`, value: 120 },
+    { label: `6 ${t('hoursLabel')}`, value: 360 },
+    { label: `12 ${t('hoursLabel')}`, value: 720 },
   ];
 
   // Load scheduled tests from localStorage with validation
@@ -45,7 +47,7 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
       if (now >= item.nextRun) {
         // Run the test
         onStartTest();
-        toast.success('Scheduled speed test started!');
+        toast.success(t('scheduledStarted'));
         
         // Schedule next run
         item.nextRun = now + item.interval * 60 * 1000;
@@ -77,14 +79,14 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
     setScheduled(updated);
     localStorage.setItem('scheduled-tests', JSON.stringify(updated));
     setSelectedInterval(null);
-    toast.success(`Test scheduled every ${selectedInterval} minutes`);
+    toast.success(`${t('scheduledAdded')} — ${t('everyLabel')} ${selectedInterval} ${t('minLabel')}`);
   };
 
   const removeScheduledTest = (id: string) => {
     const updated = scheduled.filter(s => s.id !== id);
     setScheduled(updated);
     localStorage.setItem('scheduled-tests', JSON.stringify(updated));
-    toast.success('Scheduled test removed');
+    toast.success(t('scheduledRemoved'));
   };
 
   const formatTimeUntil = (timestamp: number) => {
@@ -103,9 +105,9 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
   const formatInterval = (minutes: number) => {
     if (minutes >= 60) {
       const hours = minutes / 60;
-      return hours === 1 ? '1 hour' : `${hours} hours`;
+      return hours === 1 ? `1 ${t('hourLabel')}` : `${hours} ${t('hoursLabel')}`;
     }
-    return `${minutes} min`;
+    return `${minutes} ${t('minLabel')}`;
   };
 
   return (
@@ -132,8 +134,8 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
                   <Timer className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-foreground text-sm sm:text-base">Scheduled Tests</h3>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">Run tests automatically</p>
+                  <h3 className="font-semibold text-foreground text-sm sm:text-base">{t('scheduledTests')}</h3>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground">{t('scheduledSubtitle')}</p>
                 </div>
               </div>
               <button
@@ -146,7 +148,7 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
 
             {/* Add new schedule */}
             <div className="mb-5 sm:mb-6">
-              <p className="text-xs sm:text-sm font-medium text-foreground mb-2.5 sm:mb-3">Schedule interval</p>
+              <p className="text-xs sm:text-sm font-medium text-foreground mb-2.5 sm:mb-3">{t('scheduleInterval')}</p>
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3 sm:mb-4">
                 {intervals.map((interval) => (
                   <button
@@ -169,14 +171,14 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
                 className="w-full text-sm"
               >
                 <Play className="w-4 h-4 mr-2" />
-                Add Schedule
+                {t('addSchedule')}
               </Button>
             </div>
 
             {/* Active schedules */}
             {scheduled.length > 0 && (
               <div>
-                <p className="text-xs sm:text-sm font-medium text-foreground mb-2.5 sm:mb-3">Active Schedules</p>
+                <p className="text-xs sm:text-sm font-medium text-foreground mb-2.5 sm:mb-3">{t('activeSchedules')}</p>
                 <div className="space-y-1.5 sm:space-y-2">
                   {scheduled.map((item) => (
                     <motion.div
@@ -189,10 +191,10 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
                         <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
                         <div>
                           <p className="text-xs sm:text-sm font-medium text-foreground">
-                            Every {formatInterval(item.interval)}
+                            {t('everyLabel')} {formatInterval(item.interval)}
                           </p>
                           <p className="text-[10px] sm:text-xs text-muted-foreground">
-                            Next: {formatTimeUntil(item.nextRun)}
+                            {t('nextRunLabel')}: {formatTimeUntil(item.nextRun)}
                           </p>
                         </div>
                       </div>
@@ -211,8 +213,8 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
             {scheduled.length === 0 && (
               <div className="text-center py-5 sm:py-6 text-muted-foreground">
                 <Clock className="w-8 h-8 sm:w-10 sm:h-10 mx-auto mb-2 sm:mb-3 opacity-50" />
-                <p className="text-xs sm:text-sm">No scheduled tests yet</p>
-                <p className="text-[10px] sm:text-xs mt-1">Select an interval above to get started</p>
+                <p className="text-xs sm:text-sm">{t('noSchedules')}</p>
+                <p className="text-[10px] sm:text-xs mt-1">{t('noSchedulesHint')}</p>
               </div>
             )}
             </motion.div>

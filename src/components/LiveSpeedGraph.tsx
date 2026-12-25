@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Tooltip } from 'recharts';
 import { SpeedDataPoint } from '@/types/speedtest';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface LiveSpeedGraphProps {
   data: SpeedDataPoint[];
@@ -12,6 +13,7 @@ interface LiveSpeedGraphProps {
 }
 
 export function LiveSpeedGraph({ data, currentSpeed, phase, className }: LiveSpeedGraphProps) {
+  const { t } = useLanguage();
   const chartData = useMemo(() => {
     const points = [...data];
     if (points.length === 0) {
@@ -52,7 +54,7 @@ export function LiveSpeedGraph({ data, currentSpeed, phase, className }: LiveSpe
               "w-2 h-2 rounded-full animate-pulse",
               phase === 'download' ? 'bg-speed-download' : 'bg-speed-upload'
             )} />
-            <span className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase tracking-wide">Live</span>
+            <span className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('liveBadge')}</span>
           </div>
           <div className="text-[10px] sm:text-xs text-muted-foreground">
             Avg: <span className="font-mono font-medium text-foreground">{avgSpeed}</span> Mbps

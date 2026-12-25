@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageContext';
+import type { TranslationKey } from '@/i18n/translations';
 import { cn } from '@/lib/utils';
 import { getEndpointConfig } from '@/config/endpoints';
 
@@ -15,7 +17,15 @@ interface StabilityMonitorProps {
   className?: string;
 }
 
+const QUALITY_LABEL: Record<'excellent' | 'good' | 'fair' | 'poor', TranslationKey> = {
+  excellent: 'stabilityExcellent',
+  good: 'stabilityGood',
+  fair: 'stabilityFair',
+  poor: 'stabilityPoor',
+};
+
 export function StabilityMonitor({ isActive, className }: StabilityMonitorProps) {
+  const { t } = useLanguage();
   const [history, setHistory] = useState<StabilityData[]>([]);
   const [currentLatency, setCurrentLatency] = useState<number | null>(null);
   const [packetLossCount, setPacketLossCount] = useState(0);
@@ -159,12 +169,12 @@ export function StabilityMonitor({ isActive, className }: StabilityMonitorProps)
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Activity className={cn("w-4 h-4", config.color)} />
-            <span className="text-sm font-medium text-foreground">Connection Stability</span>
+            <span className="text-sm font-medium text-foreground">{t('stabilityTitle')}</span>
           </div>
           <div className="flex items-center gap-2">
             <QualityIcon className={cn("w-4 h-4", config.color)} />
             <span className={cn("text-xs font-semibold uppercase", config.color)}>
-              {connectionQuality}
+              {t(QUALITY_LABEL[connectionQuality])}
             </span>
           </div>
         </div>
@@ -217,19 +227,19 @@ export function StabilityMonitor({ isActive, className }: StabilityMonitorProps)
         {/* Stats */}
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="p-2 rounded-lg bg-background/50">
-            <div className="text-[10px] uppercase text-muted-foreground">Latency</div>
+            <div className="text-[10px] uppercase text-muted-foreground">{t('ping')}</div>
             <div className={cn("text-sm font-mono font-bold", config.color)}>
               {currentLatency ?? '--'}ms
             </div>
           </div>
           <div className="p-2 rounded-lg bg-background/50">
-            <div className="text-[10px] uppercase text-muted-foreground">Jitter</div>
+            <div className="text-[10px] uppercase text-muted-foreground">{t('jitter')}</div>
             <div className={cn("text-sm font-mono font-bold", config.color)}>
               {calculateJitter(history.slice(-10)).toFixed(1)}ms
             </div>
           </div>
           <div className="p-2 rounded-lg bg-background/50">
-            <div className="text-[10px] uppercase text-muted-foreground">Packet Loss</div>
+            <div className="text-[10px] uppercase text-muted-foreground">{t('stabilityPacketLoss')}</div>
             <div className={cn("text-sm font-mono font-bold", packetLossCount > 0 ? "text-red-400" : config.color)}>
               {lossPercentage}%
             </div>

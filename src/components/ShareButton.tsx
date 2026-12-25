@@ -3,6 +3,7 @@ import { Share2, Download, Copy, Check, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import html2canvas from 'html2canvas';
 import { toast } from 'sonner';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface ShareButtonProps {
   targetRef: React.RefObject<HTMLDivElement>;
@@ -10,6 +11,7 @@ interface ShareButtonProps {
 }
 
 export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -186,7 +188,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
       a.download = 'speedtest-result.png';
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('Screenshot saved');
+      toast.success(t('screenshotSaved'));
     }
     setIsOpen(false);
   };
@@ -200,7 +202,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
       a.download = 'speedtest-result.png';
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('Screenshot saved');
+      toast.success(t('screenshotSaved'));
     }
     setIsOpen(false);
   };
@@ -208,7 +210,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
   const handleCopyText = async () => {
     await navigator.clipboard.writeText(resultText);
     setCopied(true);
-    toast.success('Copied to clipboard');
+    toast.success(t('copied'));
     setTimeout(() => setCopied(false), 2000);
     setIsOpen(false);
   };
@@ -227,7 +229,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
         ) : (
           <Share2 className="w-4 h-4" />
         )}
-        Share Results
+        {t('shareResults')}
       </motion.button>
 
       <AnimatePresence>
@@ -255,8 +257,8 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
                   <Share2 className="w-4 h-4 text-primary" />
                 </div>
                 <div>
-                  <span className="font-medium block">Share Screenshot</span>
-                  <span className="text-xs text-muted-foreground">Professional branded image</span>
+                  <span className="font-medium block">{t('shareScreenshot')}</span>
+                  <span className="text-xs text-muted-foreground">{t('shareScreenshotDesc')}</span>
                 </div>
               </button>
               <button
@@ -268,8 +270,8 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
                   <Download className="w-4 h-4 text-accent" />
                 </div>
                 <div>
-                  <span className="font-medium block">Download Image</span>
-                  <span className="text-xs text-muted-foreground">Save to device</span>
+                  <span className="font-medium block">{t('downloadImage')}</span>
+                  <span className="text-xs text-muted-foreground">{t('downloadImageDesc')}</span>
                 </div>
               </button>
               <button
@@ -284,8 +286,8 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
                   )}
                 </div>
                 <div>
-                  <span className="font-medium block">Copy as Text</span>
-                  <span className="text-xs text-muted-foreground">Plain text format</span>
+                  <span className="font-medium block">{t('copyAsText')}</span>
+                  <span className="text-xs text-muted-foreground">{t('copyAsTextDesc')}</span>
                 </div>
               </button>
             </motion.div>

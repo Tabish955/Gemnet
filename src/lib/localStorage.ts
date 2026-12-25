@@ -65,6 +65,8 @@ export const SpeedTestResultSchema = z.object({
   client: z.object({
     isp: z.string(),
     ip: z.string().optional(),
+    country: z.string().optional(),
+    city: z.string().optional(),
   }),
   downloadData: z.array(SpeedDataPointSchema),
   uploadData: z.array(SpeedDataPointSchema),

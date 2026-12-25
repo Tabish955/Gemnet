@@ -80,22 +80,17 @@ export default function Privacy() {
           >
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Globe className="w-5 h-5 text-primary" />
-              What Data We Collect
+              {t('privCollectTitle')}
             </h2>
             <div className="space-y-4 text-muted-foreground">
               <p>
-                <strong className="text-foreground">During Speed Tests:</strong> We temporarily process
-                connection data (IP address, approximate location) to route your test to the nearest
-                server. This data is not stored on our servers.
+                <strong className="text-foreground">{t('privDuringTests')}</strong> {t('privDuringTestsBody')}
               </p>
               <p>
-                <strong className="text-foreground">Test Results:</strong> Download speed, upload speed,
-                ping, and jitter measurements are stored <strong>locally in your browser</strong> using
-                localStorage. This data never leaves your device unless you choose to share it.
+                <strong className="text-foreground">{t('privTestResults')}</strong> {t('privTestResultsBody1')} <strong>{t('privLocalBrowser')}</strong> {t('privTestResultsBody2')}
               </p>
               <p>
-                <strong className="text-foreground">Optional Account Data:</strong> If you create an
-                account, we store your email address for authentication purposes only.
+                <strong className="text-foreground">{t('privAccountData')}</strong> {t('privAccountBody')}
               </p>
             </div>
           </motion.section>
@@ -108,24 +103,24 @@ export default function Privacy() {
           >
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Lock className="w-5 h-5 text-primary" />
-              How We Protect Your Data
+              {t('privProtectTitle')}
             </h2>
             <ul className="space-y-3 text-muted-foreground">
               <li className="flex items-start gap-2">
                 <Shield className="w-4 h-4 mt-1 text-emerald-500" />
-                <span>All connections are encrypted using HTTPS/TLS</span>
+                <span>{t('privProtect1')}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Shield className="w-4 h-4 mt-1 text-emerald-500" />
-                <span>Test infrastructure powered by Cloudflare's secure edge network</span>
+                <span>{t('privProtect2')}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Shield className="w-4 h-4 mt-1 text-emerald-500" />
-                <span>No third-party analytics or advertising scripts</span>
+                <span>{t('privProtect3')}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Shield className="w-4 h-4 mt-1 text-emerald-500" />
-                <span>Open methodology (see our Methodology page)</span>
+                <span>{t('privProtect4')}</span>
               </li>
             </ul>
           </motion.section>
@@ -138,20 +133,18 @@ export default function Privacy() {
           >
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Eye className="w-5 h-5 text-primary" />
-              IP Address Privacy
+              {t('privIpTitle')}
             </h2>
             <p className="text-muted-foreground mb-4">
-              Your IP address is used to:
+              {t('privIpUsedFor')}
             </p>
             <ul className="space-y-2 text-muted-foreground">
-              <li>• Identify your approximate geographic location for server selection</li>
-              <li>• Determine your Internet Service Provider (ISP) for result context</li>
-              <li>• Route test traffic to the optimal nearby server</li>
+              <li>• {t('privIpUse1')}</li>
+              <li>• {t('privIpUse2')}</li>
+              <li>• {t('privIpUse3')}</li>
             </ul>
             <p className="mt-4 text-muted-foreground">
-              You can <strong className="text-foreground">hide your IP address</strong> in the display
-              by enabling the "Hide IP" option in Settings. This masks your IP in the interface but
-              doesn't affect test routing.
+              {t('privIpHide1')} <strong className="text-foreground">{t('privIpHideStrong')}</strong> {t('privIpHide2')}
             </p>
           </motion.section>
 
@@ -163,20 +156,17 @@ export default function Privacy() {
           >
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Trash2 className="w-5 h-5 text-primary" />
-              Your Rights
+              {t('privRightsTitle')}
             </h2>
             <div className="space-y-4 text-muted-foreground">
               <p>
-                <strong className="text-foreground">Delete Local Data:</strong> Clear your browser's
-                localStorage to remove all stored test history. Go to Settings → Clear History.
+                <strong className="text-foreground">{t('privDeleteLocal')}</strong> {t('privDeleteLocalBody')}
               </p>
               <p>
-                <strong className="text-foreground">Export Your Data:</strong> You can export your
-                test history as CSV or JSON at any time from the History panel.
+                <strong className="text-foreground">{t('privExportData')}</strong> {t('privExportBody')}
               </p>
               <p>
-                <strong className="text-foreground">Account Deletion:</strong> If you have an account,
-                you can request full deletion by contacting us.
+                <strong className="text-foreground">{t('privAccountDeletion')}</strong> {t('privAccountDeletionBody')}
               </p>
             </div>
           </motion.section>
@@ -187,16 +177,16 @@ export default function Privacy() {
             transition={{ delay: 0.6 }}
             className="card-elevated p-5 sm:p-6"
           >
-            <h2 className="text-xl font-bold mb-4">Cookies</h2>
+            <h2 className="text-xl font-bold mb-4">{t('privCookies')}</h2>
             <p className="text-muted-foreground">
-              We use minimal cookies for essential functionality only:
+              {t('privCookiesIntro')}
             </p>
             <ul className="mt-3 space-y-2 text-muted-foreground">
-              <li>• <strong className="text-foreground">Theme preference</strong> (light/dark mode)</li>
-              <li>• <strong className="text-foreground">Session management</strong> (if logged in)</li>
+              <li>• <strong className="text-foreground">{t('privThemePref')}</strong> ({t('privLightDark')})</li>
+              <li>• <strong className="text-foreground">{t('privSessionMgmt')}</strong> ({t('privIfLoggedIn')})</li>
             </ul>
             <p className="mt-4 text-muted-foreground">
-              We do not use cookies for tracking, advertising, or analytics purposes.
+              {t('privCookiesOutro')}
             </p>
           </motion.section>
 
@@ -206,14 +196,13 @@ export default function Privacy() {
             transition={{ delay: 0.7 }}
             className="card-elevated p-5 sm:p-6 border-primary/30"
           >
-            <h2 className="text-xl font-bold mb-4">Questions?</h2>
+            <h2 className="text-xl font-bold mb-4">{t('privQuestions')}</h2>
             <p className="text-muted-foreground">
-              If you have any questions about our privacy practices, contact Gemnet Enterprise
-              Solutions at{' '}
+              {t('privQuestionsBody')}{' '}
               <a href="mailto:info@ges.net.pk" className="text-primary font-semibold hover:underline">
                 info@ges.net.pk
               </a>{' '}
-              or call <a href="tel:+92224177777" className="font-mono text-primary hover:underline" dir="ltr">022-4177777</a>.
+              {t('privOrCall')} <a href="tel:+92224177777" className="font-mono text-primary hover:underline" dir="ltr">022-4177777</a>.
             </p>
           </motion.section>
         </div>
@@ -225,7 +214,7 @@ export default function Privacy() {
           transition={{ delay: 0.8 }}
           className="mt-12 text-center text-sm text-muted-foreground"
         >
-          <p>Last updated: December 2026</p>
+          <p>{t('methLastUpdated')}</p>
           <div className="mt-4 flex items-center justify-center gap-4">
             <Link to="/methodology" className="hover:text-foreground transition-colors">{t('methodology')}</Link>
             <span>•</span>
