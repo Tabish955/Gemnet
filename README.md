@@ -6,8 +6,8 @@ Solutions (Pvt.) Ltd.** — the leading ISP of Hyderabad, Sindh, Pakistan
 
 The application is built on the original SpeedChecker source (React 19 + Vite 7 +
 TypeScript + Tailwind CSS 3 + shadcn/ui) and measures **real** download / upload / ping /
-jitter values through [Cloudflare's public speed-test backend](https://speed.cloudflare.com).
-No simulated or hardcoded results are used anywhere.
+jitter values through a public edge-network measurement backend (configured via
+environment variables — see below). No simulated or hardcoded results are used anywhere.
 
 > **Authorization note** — this project is prepared for Gemnet branding, but it is **not**
 > an officially authorized Gemnet web property until written authorization and the final
