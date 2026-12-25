@@ -11,8 +11,13 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
-const FALLBACK_MODEL = 'llama-3.1-8b-instant';
+// Groq retired llama-3.3-70b-versatile / llama-3.1-8b-instant for free and
+// developer tiers on 2026-08-16. Current production models (Groq Models page):
+//   openai/gpt-oss-120b — recommended replacement for the 70b versatile tier
+//   openai/gpt-oss-20b  — faster/cheaper fallback
+// GROQ_MODEL (optional) overrides the primary model.
+const DEFAULT_MODEL = 'openai/gpt-oss-120b';
+const FALLBACK_MODEL = 'openai/gpt-oss-20b';
 const REQUEST_TIMEOUT_MS = 25000;
 
 // Best-effort in-memory rate limit (per serverless instance)
@@ -149,7 +154,16 @@ async function callGroq(model: string, system: string, user: string): Promise<st
       const text = await response.text().catch(() => '');
       throw Object.assign(
         new Error(`Groq API error ${response.status}: ${text.slice(0, 200)}`),
-        { code: response.status === 401 ? 'AUTH' : response.status === 429 ? 'RATE' : 'UPSTREAM' }
+        {
+          code:
+            response.status === 401
+              ? 'AUTH'
+              : response.status === 429
+              ? 'RATE'
+              : response.status === 404
+              ? 'MODEL'
+              : 'UPSTREAM',
+        }
       );
     }
 
@@ -199,28 +213,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const { system, user } = buildPrompt(body);
-  const model = (process.env.GROQ_MODEL || DEFAULT_MODEL).trim();
 
-  let content: string;
-  try {
-    content = await callGroq(model, system, user);
-  } catch (error) {
-    const err = error as Error & { code?: string };
-    // Retry once with the fast fallback model if the primary model is unavailable
-    if (err.code === 'UPSTREAM' && model !== FALLBACK_MODEL) {
-      try {
-        content = await callGroq(FALLBACK_MODEL, system, user);
-      } catch (retryError) {
-        const rErr = retryError as Error & { code?: string };
-        return res.status(502).json({ error: `AI request failed: ${rErr.message}` });
-      }
-    } else if (err.code === 'AUTH') {
-      return res.status(401).json({ error: 'Groq rejected the API key. Check the GROQ_API_KEY value in Vercel.' });
-    } else if (err.code === 'RATE') {
-      return res.status(429).json({ error: 'Groq rate limit reached — try again shortly.' });
-    } else {
-      return res.status(502).json({ error: `AI request failed: ${err.message}` });
+  // Try models in order; a 404 model_not_found (deprecation/plan change) or a
+  // transient upstream error moves to the next candidate automatically, so a
+  // future Groq deprecation degrades gracefully instead of breaking the card.
+  const primary = (process.env.GROQ_MODEL || DEFAULT_MODEL).trim();
+  const candidates = Array.from(new Set([primary, DEFAULT_MODEL, FALLBACK_MODEL]));
+
+  let content: string | null = null;
+  let lastError: (Error & { code?: string }) | null = null;
+  for (const model of candidates) {
+    try {
+      content = await callGroq(model, system, user);
+      break;
+    } catch (error) {
+      const err = error as Error & { code?: string };
+      lastError = err;
+      if (err.code === 'MODEL' || err.code === 'UPSTREAM') continue;
+      break; // AUTH / RATE / NOT_CONFIGURED: no point trying other models
     }
+  }
+
+  if (!content) {
+    const err = lastError as (Error & { code?: string }) | null;
+    if (err?.code === 'AUTH') {
+      return res.status(401).json({ error: 'Groq rejected the API key. Check the GROQ_API_KEY value in Vercel.' });
+    }
+    if (err?.code === 'RATE') {
+      return res.status(429).json({ error: 'Groq rate limit reached — try again shortly.' });
+    }
+    return res.status(502).json({ error: `AI request failed: ${err?.message ?? 'unknown error'}` });
   }
 
   const parsed = extractJson(content);

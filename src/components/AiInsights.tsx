@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Loader2, RefreshCw, AlertTriangle, Lightbulb, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -36,6 +36,19 @@ export function AiInsights({ result, grade, score, className }: AiInsightsProps)
   const [expanded, setExpanded] = useState(true);
 
   const localVerdict = getLocalSpeedVerdict(result.download, result.client.country);
+
+  // AUTO-GENERATE: insights run as soon as a fresh test completes — no click
+  // needed. Results browsed from history (older than 5 minutes) keep the
+  // manual button so idle browsing doesn't consume Groq quota.
+  const resultKey = `${result.id ?? ''}:${result.timestamp}`;
+  const isFresh = Date.now() - result.timestamp < 5 * 60 * 1000;
+  const autoRef = useRef('');
+  useEffect(() => {
+    if (!isFresh || autoRef.current === resultKey) return;
+    autoRef.current = resultKey;
+    generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultKey]);
 
   const generate = async () => {
     setStatus('loading');
@@ -122,13 +135,25 @@ export function AiInsights({ result, grade, score, className }: AiInsightsProps)
       <AnimatePresence mode="wait">
         {status === 'idle' && (
           <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <button
-              onClick={generate}
-              className="mt-3 w-full py-2.5 rounded-xl bg-primary/10 border border-primary/25 text-primary text-sm font-semibold hover:bg-primary/15 transition-colors flex items-center justify-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              {t('aiGenerate')}
-            </button>
+            {isFresh ? (
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                  {t('aiGenerating')}
+                </div>
+                {[92, 78, 60].map((w, i) => (
+                  <div key={i} className="h-3 rounded-full bg-muted/60 animate-pulse" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            ) : (
+              <button
+                onClick={generate}
+                className="mt-3 w-full py-2.5 rounded-xl bg-primary/10 border border-primary/25 text-primary text-sm font-semibold hover:bg-primary/15 transition-colors flex items-center justify-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                {t('aiGenerate')}
+              </button>
+            )}
             <p className="mt-2 text-[10px] text-muted-foreground/70 text-center">{t('aiDisclaimer')}</p>
           </motion.div>
         )}
