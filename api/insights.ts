@@ -7,12 +7,15 @@
  * that is why this endpoint exists instead of calling OpenRouter from
  * the client. Optional `OPENROUTER_MODEL` overrides the default model.
  *
- * (This endpoint previously proxied Groq: its llama models were retired
- * for free/developer tiers on 2026-08-16 and its gpt-oss models often
- * returned empty `message.content`, producing "Empty completion" errors.
- * OpenRouter's hosted instruct models avoid both problems.)
+ * DESIGN NOTE: the results screen already shows download/upload/ping/
+ * jitter numbers, the A+–F grade and the country-median comparison. The
+ * model is therefore instructed to ADD value — experience-level
+ * interpretation, capacity framing and metric-specific advice — instead
+ * of restating what is on screen. Transfer-time estimates are computed
+ * HERE (deterministic arithmetic, no hallucination) and merged into the
+ * response.
  *
- * POST /api/insights   body: { measurements... }  →  { summary, verdict, tips }
+ * POST /api/insights   body: { measurements... }  →  insights JSON
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
@@ -42,6 +45,11 @@ interface InsightsRequest {
   locale?: 'en' | 'ur';
 }
 
+interface TransferEstimate {
+  label: string;
+  time: string;
+}
+
 const clampNumber = (value: unknown, min: number, max: number): number => {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
   return Math.min(max, Math.max(min, n));
@@ -64,7 +72,34 @@ function isRateLimited(clientIp: string): boolean {
   return false;
 }
 
-function buildPrompt(body: InsightsRequest): { system: string; user: string } {
+/** Decimal units (ISP convention): 1 GB = 8000 megabits. */
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '—';
+  if (seconds < 1) return '<1 s';
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  if (seconds < 5400) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.round(seconds % 60);
+    return s > 0 ? `${m} min ${s} s` : `${m} min`;
+  }
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  return m > 0 ? `${h} h ${m} min` : `${h} h`;
+}
+
+function computeTransfers(download: number, upload: number): TransferEstimate[] {
+  const out: TransferEstimate[] = [];
+  if (download > 0) {
+    out.push({ label: '1 GB file (download)', time: formatDuration(8000 / download) });
+    out.push({ label: '10 GB game (download)', time: formatDuration(80000 / download) });
+  }
+  if (upload > 0) {
+    out.push({ label: '500 MB video (upload)', time: formatDuration(4000 / upload) });
+  }
+  return out;
+}
+
+function buildPrompt(body: InsightsRequest, hdStreams: number): { system: string; user: string } {
   const locale = body.locale === 'ur' ? 'ur' : 'en';
   const languageRule =
     locale === 'ur'
@@ -73,15 +108,16 @@ function buildPrompt(body: InsightsRequest): { system: string; user: string } {
 
   const system = [
     'You are the network analysis assistant for Gemnet, an internet service provider based in Hyderabad, Pakistan.',
-    'You interpret internet speed-test measurements for everyday users.',
-    'Base every conclusion ONLY on the numbers provided — never invent measurements.',
-    'Be specific and quantitative: the summary MUST cite the user\'s actual figures (download Mbps, upload Mbps, ping ms) and, when a country median is provided, express the download speed as an approximate percentage of that median.',
-    'Give at least two DISTINCT observations drawn from different metrics — e.g. what the download speed supports (streaming quality, download times) versus what the ping/jitter means for video calls or gaming.',
-    'State concrete activities this connection handles well and poorly at these exact numbers.',
-    'NEVER reply with a single generic sentence such as "your speed is below the country median" — always explain what the numbers mean in practice.',
+    'IMPORTANT CONTEXT: the results screen the user is looking at ALREADY displays the raw numbers (download Mbps, upload Mbps, ping ms, jitter ms), an A+–F quality grade with score, and a card comparing the download speed with the country median.',
+    'Your job is to ADD information the user cannot already see — NEVER restate the raw numbers, NEVER repeat the "above/typical/below median" comparison, and NEVER just describe what a grade already says. Repeating on-screen information is a failure.',
+    'Instead, translate the measurements into EXPERIENCE and CAPACITY:',
+    '- "headline": a punchy verdict (max 10 words) about what this connection FEELS like in daily use, e.g. smoothness of streaming, how gaming will feel, how uploads behave. Be concrete and honest; mention the strongest strength and the most noticeable weakness if there is one.',
+    '- "realtime": 1–2 sentences interpreting ping + jitter as an EXPERIENCE for video calls and gaming (e.g. whether calls feel instant, whether competitive gaming is at a disadvantage, whether stutters are likely). Use feel-based language; you may reference a number only when interpreting it, never as a bare restatement.',
+    '- "capacity": 1 sentence about how many simultaneous activities this connection supports, using the provided estimated_simultaneous_hd_streams (e.g. "3–4 HD Netflix streams at once, or two 4K streams with headroom").',
+    '- "tips": exactly 3 short tips (max 16 words each), each an if→then tied to the weakest or strongest metric (router placement for high ping, wired connection for high jitter, off-peak testing for evening slowdowns, QoS for many devices, plan review only if capacity is genuinely limited). No filler like "restart your router regularly".',
+    'Do NOT mention file transfer times — they are computed separately and rendered by the UI.',
     'Respond with ONLY a valid JSON object, no markdown fences, in this exact shape:',
-    '{"summary": string, "verdict": string, "tips": [string, string, string]}',
-    'Rules: summary = 2-4 sentences (<= 90 words) referencing the actual numbers; verdict <= 8 words (an overall judgement like "Great for 4K streaming, laggy for competitive gaming"); exactly 3 tips, each <= 16 words, each tied to a SPECIFIC metric (router placement for high ping, wired connection for high jitter, plan upgrade if download is far below the country median, off-peak testing for evening slowdowns).',
+    '{"headline": string, "realtime": string, "capacity": string, "tips": [string, string, string]}',
     languageRule,
   ].join(' ');
 
@@ -98,19 +134,24 @@ function buildPrompt(body: InsightsRequest): { system: string; user: string } {
     country_name: body.countryName || 'unknown',
     approximate_country_median_download_mbps: body.countryMedian,
     connection_type: body.connectionType || 'unknown',
+    estimated_simultaneous_hd_streams: hdStreams,
+    note: 'Screen already shows: all raw numbers, grade + score, country-median comparison. Add only NEW interpretation.',
   });
 
   return { system, user };
 }
 
-function extractJson(content: string): { summary: string; verdict: string; tips: string[] } | null {
+function extractJson(
+  content: string
+): { headline: string; realtime: string; capacity: string; tips: string[] } | null {
   const cleaned = content.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
   try {
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
-    if (typeof parsed.summary === 'string') {
+    if (typeof parsed.headline === 'string' || typeof parsed.realtime === 'string') {
       return {
-        summary: cleanString(parsed.summary, 600),
-        verdict: cleanString(parsed.verdict, 80),
+        headline: cleanString(parsed.headline, 120),
+        realtime: cleanString(parsed.realtime, 400),
+        capacity: cleanString(parsed.capacity, 220),
         tips: Array.isArray(parsed.tips)
           ? parsed.tips.slice(0, 3).map((tip) => cleanString(tip, 120)).filter(Boolean)
           : [],
@@ -120,7 +161,7 @@ function extractJson(content: string): { summary: string; verdict: string; tips:
     // fall through to raw-text fallback
   }
   if (cleaned.length > 0) {
-    return { summary: cleanString(cleaned, 600), verdict: '', tips: [] };
+    return { headline: '', realtime: cleanString(cleaned, 600), capacity: '', tips: [] };
   }
   return null;
 }
@@ -148,8 +189,8 @@ async function callOpenRouter(
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-        temperature: 0.4,
-        max_tokens: 700,
+        temperature: 0.6,
+        max_tokens: 450,
       }),
       signal: controller.signal,
     });
@@ -230,7 +271,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const { system, user } = buildPrompt(body);
+  const hdStreams = Math.floor(body.download / 5); // ≈5 Mbps per HD stream
+  const { system, user } = buildPrompt(body, hdStreams);
 
   // Try models in order; a 404 model_not_found or transient upstream error
   // moves to the next candidate automatically so a future model retirement
@@ -275,5 +317,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(502).json({ error: 'AI returned an unreadable response.' });
   }
 
-  return res.status(200).json(parsed);
+  // Merge deterministic transfer-time estimates (computed here, exact math)
+  return res.status(200).json({
+    ...parsed,
+    transfers: computeTransfers(body.download, body.upload),
+  });
 }

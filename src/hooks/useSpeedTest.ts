@@ -224,12 +224,13 @@ export function useSpeedTest() {
       // Cumulative byte snapshots for the sustained-throughput calculation
       const downloadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
 
-      // SMOOTH LIVE READOUT: after a 1-second warm-up baseline the gauge shows
-      // the cumulative average over the remaining window. A cumulative average
-      // is the ratio of two monotonically growing quantities, so it CANNOT
-      // swing up and down like per-tick deltas, and skipping the first second
-      // keeps the initial TCP/edge-cache burst out of the gauge.
-      const DISPLAY_WARMUP_MS = 1000;
+      // SMOOTH LIVE READOUT: after a short 300 ms warm-up baseline the gauge
+      // shows the cumulative average over the remaining window. A cumulative
+      // average is the ratio of two monotonically growing quantities, so it
+      // CANNOT swing up and down like per-tick deltas, and skipping the first
+      // ~300 ms keeps the initial TCP/edge-cache burst out of the gauge while
+      // keeping the start-of-measurement delay imperceptible.
+      const DISPLAY_WARMUP_MS = 300;
       const dlBase = { set: false, time: 0, bytes: 0 };
 
       // Update progress every 200ms
@@ -366,11 +367,11 @@ export function useSpeedTest() {
       // Cumulative byte snapshots for the sustained-throughput calculation
       const uploadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
       
-      // SMOOTH LIVE READOUT (same 1s-baseline cumulative average as download).
-      // Upload byte counts arrive in bursts when chunks finish, so raw
-      // cumulative or per-tick figures jump around; a baseline cumulative
+      // SMOOTH LIVE READOUT (same 300 ms-baseline cumulative average as
+      // download). Upload byte counts arrive in bursts when chunks finish, so
+      // raw cumulative or per-tick figures jump around; a baseline cumulative
       // average glides smoothly and cannot oscillate.
-      const UP_DISPLAY_WARMUP_MS = 1000;
+      const UP_DISPLAY_WARMUP_MS = 300;
       const ulBase = { set: false, time: 0, bytes: 0 };
 
       // Update progress every 150ms for smoother UI during upload
