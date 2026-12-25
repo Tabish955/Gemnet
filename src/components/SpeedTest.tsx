@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, useMemo, memo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { useSpeedTest } from '@/hooks/useSpeedTest';
@@ -52,6 +52,61 @@ import { cn } from '@/lib/utils';
 const OFFICIAL_SITE = 'https://www.ges.net.pk/';
 const BOOK_CONNECTION = 'https://www.ges.net.pk/book-connection';
 const USERS_PORTAL = 'https://users.ges.net.pk/';
+
+/* Phase stepper — memoized so per-tick speed updates never re-diff it
+   (fixes the stepper lagging/flickering behind the 150ms render storm) */
+const STEPPER_PHASES = ['ping', 'download', 'upload'] as const;
+const PhaseStepper = memo(function PhaseStepper({ phase, labels }: {
+  phase: string;
+  labels: [string, string, string];
+}) {
+  const currentIdx = STEPPER_PHASES.indexOf(phase as typeof STEPPER_PHASES[number]);
+  return (
+    <div className="flex items-start gap-2 w-full max-w-sm mb-3" aria-hidden="true">
+      {STEPPER_PHASES.map((phaseKey, i) => {
+        const isDone = currentIdx > i;
+        const isActive = currentIdx === i;
+        return (
+          <div key={phaseKey} className="flex-1 flex flex-col items-center gap-1">
+            <div className={cn(
+              'h-1.5 w-full rounded-full transition-colors duration-300',
+              isDone ? 'bg-speed-ping/60' : isActive ? 'bg-gradient-to-r from-primary to-accent' : 'bg-muted/60'
+            )} />
+            <span className={cn(
+              'text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold',
+              isActive ? 'text-foreground' : 'text-muted-foreground'
+            )}>
+              {labels[i]}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
+/* Metric chip — memoized: value only changes when a phase completes, so the
+   per-tick renders skip these entirely on low-end devices */
+const MetricChip = memo(function MetricChip({ icon, value, unit, color, border }: {
+  icon: React.ReactNode;
+  value: string;
+  unit: string;
+  color: string;
+  border: string;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className={cn('flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-card/80 backdrop-blur-sm border rounded-full', border)}
+    >
+      {icon}
+      <span className={cn('font-mono text-xs sm:text-sm font-semibold', color)}>
+        {value}<span className="text-[10px] sm:text-xs text-muted-foreground ms-0.5">{unit}</span>
+      </span>
+    </motion.div>
+  );
+});
 
 export function SpeedTest() {
   const navigate = useNavigate();
@@ -463,15 +518,14 @@ export function SpeedTest() {
                 <div className="relative mb-4">
                   <div className={cn('absolute inset-0 blur-3xl opacity-20 rounded-full bg-gradient-to-r', getPhaseGradient())} />
                   <div className="relative flex items-baseline justify-center gap-2">
-                    <motion.span
-                      key={progress.currentSpeed}
+                    <span
                       className={cn('font-mono text-6xl sm:text-8xl font-bold tabular-nums', getPhaseColor())}
                     >
                       {progress.phase === 'ping'
                         ? Math.round(progress.currentSpeed)
                         : formatSpeed(progress.currentSpeed)
                       }
-                    </motion.span>
+                    </span>
                     <span className="text-lg sm:text-2xl text-muted-foreground font-medium">
                       {progress.phase === 'ping' ? 'ms' : 'Mbps'}
                     </span>
@@ -489,34 +543,9 @@ export function SpeedTest() {
                   </Suspense>
                 )}
 
-                {/* Phase stepper: Ping → Download → Upload */}
-                <div className="flex items-start gap-2 w-full max-w-sm mb-3" aria-hidden="true">
-                  {(['ping', 'download', 'upload'] as const).map((phaseKey, i) => {
-                    const currentIdx = progress.phase === 'ping' || progress.phase === 'download' || progress.phase === 'upload'
-                      ? (['ping', 'download', 'upload'] as const).indexOf(progress.phase)
-                      : -1;
-                    const isDone = currentIdx > i;
-                    const isActive = currentIdx === i;
-                    return (
-                      <div key={phaseKey} className="flex-1 flex flex-col items-center gap-1">
-                        <div className={cn(
-                          'h-1.5 w-full rounded-full transition-colors duration-500',
-                          isDone
-                            ? 'bg-speed-ping/60'
-                            : isActive
-                            ? 'bg-gradient-to-r from-primary to-accent animate-pulse'
-                            : 'bg-muted/60'
-                        )} />
-                        <span className={cn(
-                          'text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold',
-                          isActive ? 'text-foreground' : 'text-muted-foreground'
-                        )}>
-                          {t(phaseKey)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                {/* Phase stepper: Ping → Download → Upload (memoized —
+                    re-renders only on phase change, never on speed ticks) */}
+                <PhaseStepper phase={progress.phase} labels={[t('ping'), t('download'), t('upload')]} />
 
                 <div className="w-full max-w-sm h-2 sm:h-3 bg-muted/50 rounded-full overflow-hidden mb-6 backdrop-blur-sm">
                   <motion.div
@@ -529,24 +558,22 @@ export function SpeedTest() {
 
                 <div className="flex items-center justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 flex-wrap">
                   {progress.ping !== undefined && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-card/80 backdrop-blur-sm border border-speed-ping/30 rounded-full"
-                    >
-                      <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-speed-ping" />
-                      <span className="font-mono text-xs sm:text-sm font-semibold text-speed-ping">{progress.ping}<span className="text-[10px] sm:text-xs text-muted-foreground ms-0.5">ms</span></span>
-                    </motion.div>
+                    <MetricChip
+                      icon={<Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-speed-ping" />}
+                      value={String(progress.ping)}
+                      unit="ms"
+                      color="text-speed-ping"
+                      border="border-speed-ping/30"
+                    />
                   )}
                   {progress.download !== undefined && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-card/80 backdrop-blur-sm border border-speed-download/30 rounded-full"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-speed-download" />
-                      <span className="font-mono text-xs sm:text-sm font-semibold text-speed-download">{formatSpeed(progress.download)}<span className="text-[10px] sm:text-xs text-muted-foreground ms-0.5">Mbps</span></span>
-                    </motion.div>
+                    <MetricChip
+                      icon={<ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-speed-download" />}
+                      value={formatSpeed(progress.download)}
+                      unit="Mbps"
+                      color="text-speed-download"
+                      border="border-speed-download/30"
+                    />
                   )}
                 </div>
 
