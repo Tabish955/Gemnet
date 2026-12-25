@@ -48,38 +48,6 @@ const getConnectionType = (): ConnectionType => {
   return 'unknown';
 };
 
-/**
- * Display-layer spike rejection + smoothing for the LIVE readout and graph.
- *
- * The first 200–400 ms of a measurement delivers a burst far above the
- * sustainable rate (TCP receive window + edge-cache hit), which made the
- * gauge jump (e.g. 22 → 66 → 22) and skewed the graph's start. The FINAL
- * figures already exclude the 2 s warm-up window; this helper only smooths
- * what the user sees in real time:
- *  - the first two ticks are discarded (warm-up burst),
- *  - speed is computed from per-tick deltas (instantaneous, not cumulative),
- *  - an EWMA smooths the series,
- *  - implausible spikes (> 3× the running average) are clamped before smoothing.
- */
-const createLiveDisplay = () => {
-  let prevBytes = 0;
-  let prevTime = 0;
-  let ewma: number | null = null;
-  let tick = 0;
-  return (cumulativeBytes: number, elapsedMs: number): number => {
-    tick += 1;
-    const dt = elapsedMs - prevTime;
-    const dBytes = cumulativeBytes - prevBytes;
-    prevBytes = cumulativeBytes;
-    prevTime = elapsedMs;
-    if (tick <= 2 || dt <= 0 || dBytes < 0) return ewma ?? 0;
-    const inst = (dBytes * 8) / (dt / 1000) / 1000000;
-    const clamped = ewma !== null && ewma > 5 && inst > ewma * 3 ? ewma * 3 : inst;
-    ewma = ewma === null ? clamped : ewma + 0.45 * (clamped - ewma);
-    return Math.round(ewma * 10) / 10;
-  };
-};
-
 export function useSpeedTest() {
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState<TestProgress>(initialProgress);
@@ -255,15 +223,28 @@ export function useSpeedTest() {
       
       // Cumulative byte snapshots for the sustained-throughput calculation
       const downloadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
-      
-      // Smoothed live display (spike-rejected EWMA of per-tick deltas)
-      const displayDownload = createLiveDisplay();
-      
+
+      // SMOOTH LIVE READOUT: after a 1-second warm-up baseline the gauge shows
+      // the cumulative average over the remaining window. A cumulative average
+      // is the ratio of two monotonically growing quantities, so it CANNOT
+      // swing up and down like per-tick deltas, and skipping the first second
+      // keeps the initial TCP/edge-cache burst out of the gauge.
+      const DISPLAY_WARMUP_MS = 1000;
+      const dlBase = { set: false, time: 0, bytes: 0 };
+
       // Update progress every 200ms
       while (performance.now() - downloadStartTime < downloadDuration && !abortRef.current) {
         const elapsed = performance.now() - downloadStartTime;
         const elapsedSec = elapsed / 1000;
-        const speedMbps = displayDownload(totalDownloadBytes, elapsed);
+        if (!dlBase.set && elapsed >= DISPLAY_WARMUP_MS) {
+          dlBase.set = true;
+          dlBase.time = elapsed;
+          dlBase.bytes = totalDownloadBytes;
+        }
+        const dlBaseMs = dlBase.set ? elapsed - dlBase.time : 0;
+        const speedMbps = dlBase.set && dlBaseMs > 0
+          ? ((totalDownloadBytes - dlBase.bytes) * 8) / (dlBaseMs / 1000) / 1000000
+          : 0;
         
         downloadSnapshots.push({ elapsed, bytes: totalDownloadBytes });
         downloadData.push({ time: elapsedSec, speed: speedMbps });
@@ -385,24 +366,36 @@ export function useSpeedTest() {
       // Cumulative byte snapshots for the sustained-throughput calculation
       const uploadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
       
-      // Smoothed live display (spike-rejected EWMA of per-tick deltas)
-      const displayUpload = createLiveDisplay();
-      
-      // Update progress every 150ms for smoother UI during upload.
-      // Graph points are pushed from the FIRST tick so the chart appears
-      // immediately when the phase starts (no mid-test pop-in).
+      // SMOOTH LIVE READOUT (same 1s-baseline cumulative average as download).
+      // Upload byte counts arrive in bursts when chunks finish, so raw
+      // cumulative or per-tick figures jump around; a baseline cumulative
+      // average glides smoothly and cannot oscillate.
+      const UP_DISPLAY_WARMUP_MS = 1000;
+      const ulBase = { set: false, time: 0, bytes: 0 };
+
+      // Update progress every 150ms for smoother UI during upload
       while (performance.now() - uploadStartTime < uploadDuration && !abortRef.current) {
         const elapsed = performance.now() - uploadStartTime;
         const elapsedSec = Math.max(elapsed / 1000, 0.1); // Prevent division issues
         
         // Use the ref value for most up-to-date bytes
         const currentBytes = uploadBytesRef.current;
-        const speedMbps = displayUpload(currentBytes, elapsed);
+        if (!ulBase.set && elapsed >= UP_DISPLAY_WARMUP_MS) {
+          ulBase.set = true;
+          ulBase.time = elapsed;
+          ulBase.bytes = currentBytes;
+        }
+        const ulBaseMs = ulBase.set ? elapsed - ulBase.time : 0;
+        const speedMbps = ulBase.set && ulBaseMs > 0
+          ? ((currentBytes - ulBase.bytes) * 8) / (ulBaseMs / 1000) / 1000000
+          : 0;
         
         uploadSnapshots.push({ elapsed, bytes: currentBytes });
         
-        uploadData.push({ time: elapsedSec, speed: speedMbps });
-        setLiveData(prev => ({ ...prev, uploadData: [...uploadData] }));
+        if (speedMbps > 0 || elapsed > 500) {
+          uploadData.push({ time: elapsedSec, speed: speedMbps });
+          setLiveData(prev => ({ ...prev, uploadData: [...uploadData] }));
+        }
         
         setProgress(prev => ({
           ...prev,
