@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
 import { useSpeedTest } from '@/hooks/useSpeedTest';
@@ -22,6 +22,7 @@ import { NetworkScoreGauge, getNetworkScore, getNetworkGrade } from './NetworkSc
 import { LocalContextCard } from './LocalContextCard';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { Logo } from './Logo';
+import { safeParseLocalStorage, SpeedTestHistorySchema } from '@/lib/localStorage';
 
 /* Heavy, non-critical widgets are lazy-loaded to keep the first paint fast */
 const LiveSpeedGraph = lazy(() =>
@@ -38,6 +39,7 @@ import {
   RotateCcw, Globe, Settings, Sparkles, TrendingUp, ArrowDownUp,
   Signal, Gauge, ShieldCheck, Share2, Timer, Menu, Phone,
   ArrowRight, Server, Zap, MousePointerClick, FileSearch, BarChart3,
+  TrendingDown, Minus, Info,
 } from 'lucide-react';
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
@@ -73,6 +75,11 @@ export function SpeedTest() {
     ? getNetworkScore(displayResult.download, displayResult.upload, displayResult.ping, displayResult.jitter)
     : 0;
   const resultGrade = displayResult ? getNetworkGrade(resultScore) : null;
+  const previousResult = useMemo(() => {
+    if (!displayResult) return null;
+    const history = safeParseLocalStorage('speedtest-history', SpeedTestHistorySchema, []);
+    return history.find(h => h.id !== displayResult.id && h.timestamp <= displayResult.timestamp) ?? null;
+  }, [displayResult]);
   const showResults = displayResult && progress.phase === 'complete';
 
   useEffect(() => {
@@ -98,6 +105,36 @@ export function SpeedTest() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     startTest();
   };
+
+  // Preload the live-graph chunk during idle time so the chart renders from
+  // the very first tick instead of popping in mid-test (which made the curve
+  // look artificially steep).
+  useEffect(() => {
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const kick = () => { import('./LiveSpeedGraph'); };
+    if (typeof idle === 'function') idle(kick); else window.setTimeout(kick, 1500);
+  }, []);
+
+  // Keyboard shortcuts: Space/Enter starts a test when idle, R re-runs on results.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
+      if (target && ['BUTTON', 'A'].includes(target.tagName)) return;
+      // Ignore while any dialog/panel is open
+      if (historyOpen || showStopConfirm || showScheduled || showSettings || mobileMenuOpen) return;
+      if (!displayResult && progress.phase === 'idle' && (e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        runTest();
+      } else if (showResults && (e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        runTest();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress.phase, showResults, historyOpen, showStopConfirm, showScheduled, showSettings, mobileMenuOpen, displayResult]);
 
   const handleReset = () => {
     setSelectedResult(null);
@@ -361,6 +398,7 @@ export function SpeedTest() {
                     <span className="text-xs sm:text-sm font-medium opacity-80 mt-1 relative z-10">{t('startTest')}</span>
                   </motion.button>
                 </div>
+                <p className="text-[10px] text-muted-foreground/70 mb-2">{t('pressSpaceToStart')}</p>
 
                 <motion.p
                   initial={{ opacity: 0 }}
@@ -451,6 +489,35 @@ export function SpeedTest() {
                   </Suspense>
                 )}
 
+                {/* Phase stepper: Ping → Download → Upload */}
+                <div className="flex items-start gap-2 w-full max-w-sm mb-3" aria-hidden="true">
+                  {(['ping', 'download', 'upload'] as const).map((phaseKey, i) => {
+                    const currentIdx = progress.phase === 'ping' || progress.phase === 'download' || progress.phase === 'upload'
+                      ? (['ping', 'download', 'upload'] as const).indexOf(progress.phase)
+                      : -1;
+                    const isDone = currentIdx > i;
+                    const isActive = currentIdx === i;
+                    return (
+                      <div key={phaseKey} className="flex-1 flex flex-col items-center gap-1">
+                        <div className={cn(
+                          'h-1.5 w-full rounded-full transition-colors duration-500',
+                          isDone
+                            ? 'bg-speed-ping/60'
+                            : isActive
+                            ? 'bg-gradient-to-r from-primary to-accent animate-pulse'
+                            : 'bg-muted/60'
+                        )} />
+                        <span className={cn(
+                          'text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold',
+                          isActive ? 'text-foreground' : 'text-muted-foreground'
+                        )}>
+                          {t(phaseKey)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
                 <div className="w-full max-w-sm h-2 sm:h-3 bg-muted/50 rounded-full overflow-hidden mb-6 backdrop-blur-sm">
                   <motion.div
                     className={cn('h-full rounded-full bg-gradient-to-r', getPhaseGradient())}
@@ -522,6 +589,7 @@ export function SpeedTest() {
                         <ArrowDown className="w-4 h-4 sm:w-5 sm:h-5 text-speed-download" />
                       </div>
                       <span className="text-[10px] sm:text-xs font-semibold text-speed-download uppercase tracking-wider">{t('download')}</span>
+                        <span title={t('tipDownload')} className="inline-flex align-middle ms-1 cursor-help"><Info className="w-3 h-3 text-muted-foreground/60" aria-hidden="true" /></span>
                       <div className="mt-1 sm:mt-2 flex items-baseline gap-1">
                         <span className="font-mono text-2xl sm:text-4xl font-bold text-speed-download">
                           {formatSpeed(displayResult.download)}
@@ -535,6 +603,7 @@ export function SpeedTest() {
                         <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 text-speed-upload" />
                       </div>
                       <span className="text-[10px] sm:text-xs font-semibold text-speed-upload uppercase tracking-wider">{t('upload')}</span>
+                        <span title={t('tipUpload')} className="inline-flex align-middle ms-1 cursor-help"><Info className="w-3 h-3 text-muted-foreground/60" aria-hidden="true" /></span>
                       <div className="mt-1 sm:mt-2 flex items-baseline gap-1">
                         <span className="font-mono text-2xl sm:text-4xl font-bold text-speed-upload">
                           {formatSpeed(displayResult.upload)}
@@ -552,7 +621,7 @@ export function SpeedTest() {
                       <div>
                         <span className="font-mono text-base sm:text-xl font-bold text-speed-ping">{displayResult.ping}</span>
                         <span className="text-[10px] sm:text-xs text-muted-foreground ms-1">ms</span>
-                        <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-wider">{t('ping')}</p>
+                        <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-wider">{t('ping')} <span title={t('tipPing')} className="inline-flex align-middle cursor-help"><Info className="w-2.5 h-2.5 text-muted-foreground/60" aria-hidden="true" /></span></p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-lg sm:rounded-xl bg-muted/30 border border-border/50">
@@ -562,10 +631,44 @@ export function SpeedTest() {
                       <div>
                         <span className="font-mono text-base sm:text-xl font-bold text-speed-jitter">{displayResult.jitter}</span>
                         <span className="text-[10px] sm:text-xs text-muted-foreground ms-1">ms</span>
-                        <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-wider">{t('jitter')}</p>
+                        <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-wider">{t('jitter')} <span title={t('tipJitter')} className="inline-flex align-middle cursor-help"><Info className="w-2.5 h-2.5 text-muted-foreground/60" aria-hidden="true" /></span></p>
                       </div>
                     </div>
                   </div>
+
+                  {previousResult && (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4 text-[10px] sm:text-xs">
+                      <span className="text-muted-foreground">{t('vsPreviousTest')}:</span>
+                      {([
+                        { label: t('download'), now: displayResult.download, prev: previousResult.download, goodWhenUp: true },
+                        { label: t('upload'), now: displayResult.upload, prev: previousResult.upload, goodWhenUp: true },
+                        { label: t('ping'), now: displayResult.ping, prev: previousResult.ping, goodWhenUp: false },
+                      ]).map((m) => {
+                        const pct = m.prev > 0 ? Math.round(((m.now - m.prev) / m.prev) * 100) : null;
+                        const improved = pct !== null && (m.goodWhenUp ? pct > 0 : pct < 0);
+                        const worse = pct !== null && (m.goodWhenUp ? pct < 0 : pct > 0);
+                        return (
+                          <span
+                            key={m.label}
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-card/60 font-mono',
+                              improved ? 'border-emerald-500/40 text-emerald-500'
+                              : worse ? 'border-destructive/40 text-destructive'
+                              : 'border-border text-muted-foreground'
+                            )}
+                          >
+                            {m.label}
+                            {pct !== null && (
+                              <>
+                                {pct > 0 ? <TrendingUp className="w-3 h-3" /> : pct < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                                {pct > 0 ? '+' : ''}{pct}%
+                              </>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <div className="mb-4 sm:mb-6">
                     <QualityRating
@@ -665,6 +768,7 @@ export function SpeedTest() {
                     <RotateCcw className="w-4 h-4" />
                     {t('testAgain')}
                   </motion.button>
+                  <p className="text-center text-[10px] text-muted-foreground/70 mt-1">{t('pressRToRetest')}</p>
                   <Suspense fallback={<div className="w-full py-3 rounded-2xl border border-border bg-card/50 flex items-center justify-center text-sm text-muted-foreground">…</div>}>
                     <ShareButton
                       targetRef={resultsRef as React.RefObject<HTMLDivElement>}

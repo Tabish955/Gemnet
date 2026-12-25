@@ -345,6 +345,13 @@ export const translations = {
     gradeGood: 'Good',
     gradeFair: 'Fair',
     gradePoor: 'Poor',
+    tipDownload: 'How much data you receive each second — for downloads and streaming',
+    tipUpload: 'How much data you can send — for video calls, photo uploads and cloud backup',
+    tipPing: 'Latency — the time an action takes to get a response; key for gaming',
+    tipJitter: 'Variation in latency — lower means smoother video calls and gaming',
+    vsPreviousTest: 'vs your last test',
+    pressSpaceToStart: 'Press Space to start',
+    pressRToRetest: 'Press R to test again',
   },
   ur: {
     // Header
@@ -690,6 +697,13 @@ export const translations = {
     gradeGood: 'اچھا',
     gradeFair: 'درمیانہ',
     gradePoor: 'کمزور',
+    tipDownload: 'ہر سیکنڈ موصول ہونے والے ڈیٹا کی مقدار — ڈاؤن لوڈز اور اسٹریمنگ کے لیے',
+    tipUpload: 'آپ جتنا ڈیٹا بھیج سکتے ہیں — ویڈیو کالز، تصاویر کے اپ لوڈ اور کلاؤڈ بیک اپ کے لیے',
+    tipPing: 'تاخیر — کوئی عمل جواب پانے میں جتنا وقت لیتا ہے؛ گیمنگ کے لیے اہم',
+    tipJitter: 'تاخیر میں اتار چڑھاؤ — کم ہو تو ویڈیو کالز اور گیمنگ زیادہ ہموار ہوتی ہیں',
+    vsPreviousTest: 'آپ کے پچھلے ٹیسٹ سے:',
+    pressSpaceToStart: 'شروع کرنے کے لیے Space دبائیں',
+    pressRToRetest: 'دوبارہ ٹیسٹ کے لیے R دبائیں',
   },
 } as const;
 
