@@ -1,0 +1,363 @@
+import { useState, useCallback, useRef } from 'react';
+import { SpeedTestResult, TestProgress, SpeedDataPoint, ConnectionType } from '@/types/speedtest';
+import { safeParseLocalStorage, SpeedTestHistorySchema } from '@/lib/localStorage';
+
+const generateId = () => Math.random().toString(36).substring(2, 12);
+
+const initialProgress: TestProgress = {
+  phase: 'idle',
+  progress: 0,
+  currentSpeed: 0,
+};
+
+// Get current connection type
+const getConnectionType = (): ConnectionType => {
+  const connection = (navigator as any).connection;
+  if (!connection) return 'unknown';
+  
+  if (connection.type === 'wifi') return 'wifi';
+  if (connection.type === 'ethernet') return 'ethernet';
+  if (connection.type === 'cellular') {
+    if (connection.effectiveType === '4g') {
+      return connection.downlink && connection.downlink > 50 ? '5g' : '4g';
+    }
+    if (connection.effectiveType === '3g') return '3g';
+    if (connection.effectiveType === '2g' || connection.effectiveType === 'slow-2g') return '2g';
+    return '4g';
+  }
+  if (connection.effectiveType === '4g') return 'wifi';
+  return 'unknown';
+};
+
+export function useSpeedTest() {
+  const [isRunning, setIsRunning] = useState(false);
+  const [progress, setProgress] = useState<TestProgress>(initialProgress);
+  const [result, setResult] = useState<SpeedTestResult | null>(null);
+  const [liveData, setLiveData] = useState<{ downloadData: SpeedDataPoint[]; uploadData: SpeedDataPoint[] }>({
+    downloadData: [],
+    uploadData: [],
+  });
+  const abortRef = useRef(false);
+
+  const startTest = useCallback(async () => {
+    abortRef.current = false;
+    setIsRunning(true);
+    setResult(null);
+    setLiveData({ downloadData: [], uploadData: [] });
+    
+    const downloadData: SpeedDataPoint[] = [];
+    const uploadData: SpeedDataPoint[] = [];
+    
+    try {
+      // === CONNECTING ===
+      setProgress({ phase: 'connecting', progress: 0, currentSpeed: 0 });
+      
+      let serverInfo = { colo: 'Unknown', city: '', country: '', isp: 'Unknown', ip: '' };
+      try {
+        // Primary: Use Cloudflare for basic info
+        const meta = await fetch('https://speed.cloudflare.com/meta');
+        const cfData = await meta.json();
+        serverInfo = {
+          colo: cfData.colo || 'Unknown',
+          city: cfData.city || '',
+          country: cfData.country || '',
+          isp: cfData.asOrganization || 'Unknown',
+          ip: cfData.clientIp || '',
+        };
+        
+        // Secondary: Use ipinfo.io for more accurate ISP detection
+        try {
+          const ipInfoRes = await fetch('https://ipinfo.io/json');
+          const ipData = await ipInfoRes.json();
+          if (ipData.org) {
+            // ipinfo format is "AS12345 ISP Name", extract just the name
+            serverInfo.isp = ipData.org.replace(/^AS\d+\s*/, '') || serverInfo.isp;
+          }
+          if (ipData.city && ipData.region) {
+            serverInfo.city = ipData.city;
+            serverInfo.country = ipData.region;
+          }
+        } catch {}
+      } catch {}
+      
+      await new Promise(r => setTimeout(r, 500));
+      if (abortRef.current) return;
+
+      // === PING TEST (10 samples) ===
+      setProgress({ phase: 'ping', progress: 0, currentSpeed: 0 });
+      
+      const pingSamples: number[] = [];
+      const pingCount = 10;
+      
+      for (let i = 0; i < pingCount; i++) {
+        if (abortRef.current) return;
+        
+        const start = performance.now();
+        try {
+          await fetch(`https://speed.cloudflare.com/__down?bytes=0&r=${Math.random()}`, { cache: 'no-store' });
+          const latency = performance.now() - start;
+          pingSamples.push(latency);
+          
+          setProgress(prev => ({
+            ...prev,
+            progress: ((i + 1) / pingCount) * 100,
+            currentSpeed: latency,
+          }));
+        } catch {}
+        
+        await new Promise(r => setTimeout(r, 100));
+      }
+      
+      // Calculate ping (average) and jitter (standard deviation)
+      const avgPing = pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length;
+      const variance = pingSamples.reduce((sum, p) => sum + Math.pow(p - avgPing, 2), 0) / pingSamples.length;
+      const jitter = Math.sqrt(variance);
+      
+      const ping = Math.round(avgPing);
+      const jitterRounded = Math.round(jitter * 10) / 10;
+      
+      setProgress(prev => ({ ...prev, ping, jitter: jitterRounded }));
+      
+      if (abortRef.current) return;
+
+      // === DOWNLOAD TEST (8 streams, 10 seconds) ===
+      setProgress(prev => ({ ...prev, phase: 'download', progress: 0, currentSpeed: 0 }));
+      
+      let totalDownloadBytes = 0;
+      const downloadDuration = 10000;
+      const downloadStartTime = performance.now();
+      const downloadControllers: AbortController[] = [];
+      
+      const runDownloadStream = async () => {
+        while (performance.now() - downloadStartTime < downloadDuration && !abortRef.current) {
+          const controller = new AbortController();
+          downloadControllers.push(controller);
+          
+          try {
+            const size = totalDownloadBytes < 5000000 ? 1000000 : 25000000;
+            const response = await fetch(
+              `https://speed.cloudflare.com/__down?bytes=${size}&r=${Math.random()}`,
+              { signal: controller.signal, cache: 'no-store' }
+            );
+            
+            const reader = response.body?.getReader();
+            if (!reader) continue;
+            
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done || abortRef.current) break;
+              totalDownloadBytes += value.length;
+            }
+          } catch {}
+        }
+      };
+      
+      // Start 8 parallel streams
+      const downloadPromises = Array(8).fill(null).map(() => runDownloadStream());
+      
+      // Update progress every 200ms
+      while (performance.now() - downloadStartTime < downloadDuration && !abortRef.current) {
+        const elapsed = performance.now() - downloadStartTime;
+        const elapsedSec = elapsed / 1000;
+        const speedMbps = totalDownloadBytes > 0 ? (totalDownloadBytes * 8) / elapsedSec / 1000000 : 0;
+        
+        downloadData.push({ time: elapsedSec, speed: speedMbps });
+        setLiveData(prev => ({ ...prev, downloadData: [...downloadData] }));
+        
+        setProgress(prev => ({
+          ...prev,
+          progress: (elapsed / downloadDuration) * 100,
+          currentSpeed: speedMbps,
+        }));
+        
+        await new Promise(r => setTimeout(r, 200));
+      }
+      
+      downloadControllers.forEach(c => c.abort());
+      await Promise.allSettled(downloadPromises);
+      
+      const downloadElapsed = performance.now() - downloadStartTime;
+      const download = totalDownloadBytes > 0 
+        ? Math.round((totalDownloadBytes * 8) / (downloadElapsed / 1000) / 1000000 * 100) / 100
+        : 0;
+      
+      setProgress(prev => ({ ...prev, download }));
+      
+      if (abortRef.current) return;
+
+      // === UPLOAD TEST (6 streams, 10 seconds) - FIXED: Start measuring immediately ===
+      setProgress(prev => ({ ...prev, phase: 'upload', progress: 0, currentSpeed: 0 }));
+      
+      // Pre-create upload chunks of varying sizes for better measurement
+      const smallChunkSize = 256 * 1024; // 256KB for initial warmup
+      const mediumChunkSize = 1024 * 1024; // 1MB
+      const largeChunkSize = 2 * 1024 * 1024; // 2MB
+      
+      // Create Blobs directly (avoid TypeScript ArrayBuffer issues)
+      const createRandomBlob = (size: number): Blob => {
+        const buffer = new ArrayBuffer(size);
+        const view = new Uint8Array(buffer);
+        // Fill first 64KB with random data (enough for uniqueness)
+        crypto.getRandomValues(view.subarray(0, Math.min(65536, size)));
+        return new Blob([buffer]);
+      };
+      
+      const smallBlob = createRandomBlob(smallChunkSize);
+      const mediumBlob = createRandomBlob(mediumChunkSize);
+      const largeBlob = createRandomBlob(largeChunkSize);
+      
+      let totalUploadBytes = 0;
+      const uploadBytesRef = { current: 0 };
+      const uploadDuration = 10000;
+      const uploadStartTime = performance.now();
+      const uploadControllers: AbortController[] = [];
+      
+      const runUploadStream = async (streamId: number) => {
+        let requestCount = 0;
+        
+        while (performance.now() - uploadStartTime < uploadDuration && !abortRef.current) {
+          const controller = new AbortController();
+          uploadControllers.push(controller);
+          
+          try {
+            // Use smaller chunks initially for faster first measurements
+            // Then switch to larger chunks for more accurate sustained speed
+            const elapsed = performance.now() - uploadStartTime;
+            let blob: Blob;
+            let chunkSize: number;
+            
+            if (elapsed < 1000) {
+              blob = smallBlob; // First second: smaller chunks for quick feedback
+              chunkSize = smallChunkSize;
+            } else if (elapsed < 3000) {
+              blob = mediumBlob; // Next 2 seconds: medium chunks
+              chunkSize = mediumChunkSize;
+            } else {
+              blob = largeBlob; // Rest: large chunks for accuracy
+              chunkSize = largeChunkSize;
+            }
+            
+            const requestStart = performance.now();
+            
+            await fetch('https://speed.cloudflare.com/__up', {
+              method: 'POST',
+              body: blob,
+              signal: controller.signal,
+              cache: 'no-store',
+            });
+            
+            const requestEnd = performance.now();
+            const requestTime = requestEnd - requestStart;
+            
+            // Count bytes immediately after successful upload
+            // Only skip if request was too fast (likely cached/failed)
+            if (requestTime > 10) {
+              uploadBytesRef.current += chunkSize;
+              totalUploadBytes = uploadBytesRef.current;
+            }
+            
+            requestCount++;
+          } catch (e) {
+            // Ignore aborted requests
+          }
+        }
+      };
+      
+      // Start 6 parallel upload streams
+      const uploadPromises = Array(6).fill(null).map((_, i) => runUploadStream(i));
+      
+      // Update progress every 150ms for smoother UI during upload
+      while (performance.now() - uploadStartTime < uploadDuration && !abortRef.current) {
+        const elapsed = performance.now() - uploadStartTime;
+        const elapsedSec = Math.max(elapsed / 1000, 0.1); // Prevent division issues
+        
+        // Use the ref value for most up-to-date bytes
+        const currentBytes = uploadBytesRef.current;
+        const speedMbps = currentBytes > 0 ? (currentBytes * 8) / elapsedSec / 1000000 : 0;
+        
+        if (speedMbps > 0 || elapsed > 500) {
+          uploadData.push({ time: elapsedSec, speed: speedMbps });
+          setLiveData(prev => ({ ...prev, uploadData: [...uploadData] }));
+        }
+        
+        setProgress(prev => ({
+          ...prev,
+          progress: (elapsed / uploadDuration) * 100,
+          currentSpeed: speedMbps,
+        }));
+        
+        await new Promise(r => setTimeout(r, 150));
+      }
+      
+      // Abort remaining streams
+      uploadControllers.forEach(c => c.abort());
+      await Promise.allSettled(uploadPromises);
+      
+      const uploadElapsed = performance.now() - uploadStartTime;
+      const finalUploadBytes = uploadBytesRef.current;
+      const upload = finalUploadBytes > 0 
+        ? Math.round((finalUploadBytes * 8) / (uploadElapsed / 1000) / 1000000 * 100) / 100
+        : 0;
+
+      if (abortRef.current) return;
+
+      // === COMPLETE ===
+      const connectionType = getConnectionType();
+      
+      const testResult: SpeedTestResult = {
+        id: generateId(),
+        timestamp: Date.now(),
+        download,
+        upload,
+        ping,
+        jitter: jitterRounded,
+        connectionType,
+        server: {
+          name: `Cloudflare ${serverInfo.colo}`,
+          location: [serverInfo.city, serverInfo.country].filter(Boolean).join(', '),
+        },
+        client: {
+          isp: serverInfo.isp,
+          ip: serverInfo.ip ? serverInfo.ip.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)/, '***.***.***.$4') : undefined,
+        },
+        downloadData,
+        uploadData,
+      };
+      
+      setResult(testResult);
+      setProgress({
+        phase: 'complete',
+        progress: 100,
+        currentSpeed: 0,
+        ping,
+        jitter: jitterRounded,
+        download,
+        upload,
+      });
+      
+      // Save to history with validation
+      const history = safeParseLocalStorage('speedtest-history', SpeedTestHistorySchema, []);
+      history.unshift(testResult);
+      localStorage.setItem('speedtest-history', JSON.stringify(history.slice(0, 50)));
+      
+    } catch (error) {
+      console.error('Speed test error:', error);
+    } finally {
+      setIsRunning(false);
+    }
+  }, []);
+
+  const stopTest = useCallback(() => {
+    abortRef.current = true;
+    setIsRunning(false);
+    setProgress(initialProgress);
+  }, []);
+
+  const resetTest = useCallback(() => {
+    setResult(null);
+    setProgress(initialProgress);
+    setLiveData({ downloadData: [], uploadData: [] });
+  }, []);
+
+  return { isRunning, progress, result, liveData, startTest, stopTest, resetTest };
+}
