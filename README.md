@@ -55,7 +55,7 @@ in a git-ignored `.env` (copy `.env.example`) and in
 | `VITE_SUPABASE_PROJECT_ID` | optional | Supabase project ref (kept from the original project) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | optional | Supabase **publishable/anon** key only — never a service key |
 | `VITE_SUPABASE_URL` | optional | Supabase project URL |
-| `OPENROUTER_API_KEY` | optional | **Server-side only.** Enables the AI Insights card via `/api/insights` (OpenRouter). Must NOT be `VITE_`-prefixed — it would leak into the browser bundle. Optional `OPENROUTER_MODEL` overrides the default model. |
+| `GROQ_API_KEY` | optional | **Server-side only.** Enables the AI Insights card via `/api/insights` (Groq). Must NOT be `VITE_`-prefixed — it would leak into the browser bundle. Optional `GROQ_MODEL` overrides the default model. |
 
 If a required variable is missing, the speed test fails gracefully with a descriptive
 error in the browser console instead of silently misbehaving. Real values are never

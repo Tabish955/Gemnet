@@ -326,51 +326,61 @@ export function useSpeedTest() {
       const uploadBytesRef = { current: 0 };
       const uploadDuration = 10000;
       const uploadStartTime = performance.now();
-      const uploadXhrs: XMLHttpRequest[] = [];
-
-      // ACCURACY (upload): count bytes with XHR upload.onprogress — they fire
-      // AS the data leaves the device, giving a continuous measurement. The
-      // previous fetch-based approach only counted a chunk AFTER its whole
-      // POST completed, so the readout jumped 0 → 100 → 0 in bursts.
-      const runUploadStream = (): Promise<void> =>
-        new Promise((resolve) => {
-          const sendNext = () => {
-            if (performance.now() - uploadStartTime >= uploadDuration || abortRef.current) {
-              resolve();
-              return;
-            }
-
+      const uploadControllers: AbortController[] = [];
+      
+      const runUploadStream = async (streamId: number) => {
+        let requestCount = 0;
+        
+        while (performance.now() - uploadStartTime < uploadDuration && !abortRef.current) {
+          const controller = new AbortController();
+          uploadControllers.push(controller);
+          
+          try {
+            // Use smaller chunks initially for faster first measurements
+            // Then switch to larger chunks for more accurate sustained speed
             const elapsed = performance.now() - uploadStartTime;
-            // Smaller chunks during warm-up for quick feedback, then large
-            // chunks for an accurate sustained measurement
-            const blob = elapsed < 1000 ? smallBlob : elapsed < 3000 ? mediumBlob : largeBlob;
-
-            const xhr = new XMLHttpRequest();
-            uploadXhrs.push(xhr);
-            let lastLoaded = 0;
-
-            xhr.upload.onprogress = (e) => {
-              if (e.loaded > lastLoaded) {
-                uploadBytesRef.current += e.loaded - lastLoaded;
-                totalUploadBytes = uploadBytesRef.current;
-                lastLoaded = e.loaded;
-              }
-            };
-            xhr.onloadend = () => sendNext();
-            xhr.onerror = () => sendNext();
-
-            try {
-              xhr.open('POST', `${speedTestApi}/__up`, true);
-              xhr.send(blob);
-            } catch {
-              resolve();
+            let blob: Blob;
+            let chunkSize: number;
+            
+            if (elapsed < 1000) {
+              blob = smallBlob; // First second: smaller chunks for quick feedback
+              chunkSize = smallChunkSize;
+            } else if (elapsed < 3000) {
+              blob = mediumBlob; // Next 2 seconds: medium chunks
+              chunkSize = mediumChunkSize;
+            } else {
+              blob = largeBlob; // Rest: large chunks for accuracy
+              chunkSize = largeChunkSize;
             }
-          };
-          sendNext();
-        });
-
+            
+            const requestStart = performance.now();
+            
+            await fetch(`${speedTestApi}/__up`, {
+              method: 'POST',
+              body: blob,
+              signal: controller.signal,
+              cache: 'no-store',
+            });
+            
+            const requestEnd = performance.now();
+            const requestTime = requestEnd - requestStart;
+            
+            // Count bytes immediately after successful upload
+            // Only skip if request was too fast (likely cached/failed)
+            if (requestTime > 10) {
+              uploadBytesRef.current += chunkSize;
+              totalUploadBytes = uploadBytesRef.current;
+            }
+            
+            requestCount++;
+          } catch (e) {
+            // Ignore aborted requests
+          }
+        }
+      };
+      
       // Start 6 parallel upload streams
-      const uploadPromises = Array(6).fill(null).map(() => runUploadStream());
+      const uploadPromises = Array(6).fill(null).map((_, i) => runUploadStream(i));
       
       // Cumulative byte snapshots for the sustained-throughput calculation
       const uploadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
@@ -404,7 +414,7 @@ export function useSpeedTest() {
       }
       
       // Abort remaining streams
-      uploadXhrs.forEach(x => { try { x.abort(); } catch {} });
+      uploadControllers.forEach(c => c.abort());
       await Promise.allSettled(uploadPromises);
       
       // ACCURACY: same sustained-throughput logic as the download phase —
