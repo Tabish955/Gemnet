@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useLanguage } from '@/i18n/LanguageContext';
+import type { TranslationKey } from '@/i18n/translations';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Shield, Zap, Crown, Award, Star, AlertTriangle } from 'lucide-react';
@@ -15,13 +17,13 @@ type Grade = 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D' | 'F';
 
 interface GradeConfig {
   grade: Grade;
-  label: string;
+  labelKey: TranslationKey;
   color: string;
   bgColor: string;
   borderColor: string;
   icon: typeof Shield;
   score: number;
-  description: string;
+  descKey: TranslationKey;
 }
 
 function calculateScore(download: number, upload: number, ping: number, jitter: number): number {
@@ -65,105 +67,114 @@ function calculateScore(download: number, upload: number, ping: number, jitter: 
   return Math.min(100, score);
 }
 
+export function getNetworkScore(download: number, upload: number, ping: number, jitter: number): number {
+  return calculateScore(download, upload, ping, jitter);
+}
+
+export function getNetworkGrade(score: number): GradeConfig {
+  return getGradeConfig(score);
+}
+
 function getGradeConfig(score: number): GradeConfig {
   if (score >= 95) {
     return {
       grade: 'A+',
-      label: 'Elite',
+      labelKey: 'gradeElite',
       color: 'text-emerald-400',
       bgColor: 'bg-gradient-to-br from-emerald-500/30 to-teal-500/20',
       borderColor: 'border-emerald-500/50',
       icon: Crown,
       score,
-      description: 'World-class connection for competitive gaming & 8K streaming'
+      descKey: 'gradeDescElite'
     };
   } else if (score >= 85) {
     return {
       grade: 'A',
-      label: 'Excellent',
+      labelKey: 'gradeExcellent',
       color: 'text-emerald-400',
       bgColor: 'bg-gradient-to-br from-emerald-500/25 to-green-500/15',
       borderColor: 'border-emerald-500/40',
       icon: Shield,
       score,
-      description: 'Excellent for 4K streaming, gaming & video conferencing'
+      descKey: 'gradeDescExcellent'
     };
   } else if (score >= 75) {
     return {
       grade: 'B+',
-      label: 'Very Good',
+      labelKey: 'gradeVeryGood',
       color: 'text-blue-400',
       bgColor: 'bg-gradient-to-br from-blue-500/25 to-indigo-500/15',
       borderColor: 'border-blue-500/40',
       icon: Zap,
       score,
-      description: 'Great for HD streaming and remote work'
+      descKey: 'gradeDescVeryGood'
     };
   } else if (score >= 65) {
     return {
       grade: 'B',
-      label: 'Good',
+      labelKey: 'gradeGood',
       color: 'text-blue-400',
       bgColor: 'bg-gradient-to-br from-blue-500/20 to-cyan-500/10',
       borderColor: 'border-blue-500/30',
       icon: Award,
       score,
-      description: 'Good for streaming and browsing'
+      descKey: 'gradeDescGood'
     };
   } else if (score >= 55) {
     return {
       grade: 'C+',
-      label: 'Fair',
+      labelKey: 'gradeFair',
       color: 'text-amber-400',
       bgColor: 'bg-gradient-to-br from-amber-500/20 to-yellow-500/10',
       borderColor: 'border-amber-500/30',
       icon: Star,
       score,
-      description: 'Adequate for basic browsing and SD streaming'
+      descKey: 'gradeDescFair'
     };
   } else if (score >= 45) {
     return {
       grade: 'C',
-      label: 'Average',
+      labelKey: 'gradeAverage',
       color: 'text-amber-400',
       bgColor: 'bg-gradient-to-br from-amber-500/15 to-orange-500/10',
       borderColor: 'border-amber-500/25',
       icon: Star,
       score,
-      description: 'May experience buffering on HD content'
+      descKey: 'gradeDescAverage'
     };
   } else if (score >= 30) {
     return {
       grade: 'D',
-      label: 'Poor',
+      labelKey: 'gradePoor',
       color: 'text-orange-400',
       bgColor: 'bg-gradient-to-br from-orange-500/20 to-red-500/10',
       borderColor: 'border-orange-500/30',
       icon: AlertTriangle,
       score,
-      description: 'Connection issues likely, not recommended for streaming'
+      descKey: 'gradeDescPoor'
     };
   } else {
     return {
       grade: 'F',
-      label: 'Critical',
+      labelKey: 'gradeCritical',
       color: 'text-red-400',
       bgColor: 'bg-gradient-to-br from-red-500/25 to-rose-500/15',
       borderColor: 'border-red-500/40',
       icon: AlertTriangle,
       score,
-      description: 'Severe connectivity issues detected'
+      descKey: 'gradeDescCritical'
     };
   }
 }
 
 export function NetworkScoreGauge({ download, upload, ping, jitter, className }: NetworkScoreGaugeProps) {
+  const { t } = useLanguage();
   const config = useMemo(() => {
     const score = calculateScore(download, upload, ping, jitter);
     return getGradeConfig(score);
   }, [download, upload, ping, jitter]);
 
-  const { grade, label, color, bgColor, borderColor, icon: Icon, score, description } = config;
+  const { grade, labelKey, descKey, color, bgColor, borderColor, icon: Icon, score } = config;
 
   // SVG gauge parameters
   const radius = 70;
@@ -256,10 +267,10 @@ export function NetworkScoreGauge({ download, upload, ping, jitter, className }:
         >
           <div className="flex items-center justify-center gap-2">
             <Icon className={cn("w-5 h-5", color)} />
-            <span className={cn("text-lg font-bold", color)}>{label}</span>
+            <span className={cn("text-lg font-bold", color)}>{t(labelKey)}</span>
           </div>
           <p className="text-xs text-muted-foreground mt-2 max-w-[200px] leading-relaxed">
-            {description}
+            {t(descKey)}
           </p>
         </motion.div>
 
@@ -273,8 +284,8 @@ export function NetworkScoreGauge({ download, upload, ping, jitter, className }:
           {[
             { label: 'DL', value: download.toFixed(1), unit: 'Mbps' },
             { label: 'UL', value: upload.toFixed(1), unit: 'Mbps' },
-            { label: 'Ping', value: ping.toFixed(0), unit: 'ms' },
-            { label: 'Jitter', value: jitter.toFixed(1), unit: 'ms' },
+            { label: t('ping'), value: ping.toFixed(0), unit: 'ms' },
+            { label: t('jitter'), value: jitter.toFixed(1), unit: 'ms' },
           ].map((metric, i) => (
             <div key={i} className="text-center p-2 rounded-lg bg-background/50">
               <div className="text-[10px] uppercase text-muted-foreground">{metric.label}</div>

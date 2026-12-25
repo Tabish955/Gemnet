@@ -15,6 +15,10 @@ export interface SpeedTestResult {
   client: {
     isp: string;
     ip?: string;
+    /** ISO-3166 alpha-2 country of the client (from the meta endpoint) */
+    country?: string;
+    /** Client city (from the meta / IP info endpoints) */
+    city?: string;
   };
   downloadData: SpeedDataPoint[];
   uploadData: SpeedDataPoint[];

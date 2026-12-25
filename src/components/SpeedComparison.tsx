@@ -1,24 +1,26 @@
 import { motion } from 'framer-motion';
 import { Gamepad2, Video, Music, Download, FileVideo, Tv, Cloud, Smartphone } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageContext';
+import type { TranslationKey } from '@/i18n/translations';
 import { cn } from '@/lib/utils';
 
 interface Activity {
   icon: React.ElementType;
-  name: string;
+  nameKey: TranslationKey;
   minSpeed: number;
   color: string;
   bgColor: string;
 }
 
 const activities: Activity[] = [
-  { icon: Music, name: 'Music Streaming', minSpeed: 0.5, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
-  { icon: Smartphone, name: 'Video Calls', minSpeed: 3, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
-  { icon: Video, name: 'HD Streaming', minSpeed: 5, color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
-  { icon: Tv, name: '4K Streaming', minSpeed: 25, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
-  { icon: Gamepad2, name: 'Online Gaming', minSpeed: 10, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
-  { icon: Cloud, name: 'Cloud Gaming', minSpeed: 35, color: 'text-teal-500', bgColor: 'bg-teal-500/10' },
-  { icon: FileVideo, name: '8K Streaming', minSpeed: 100, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
-  { icon: Download, name: 'Large Downloads', minSpeed: 100, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
+  { icon: Music, nameKey: 'actMusic', minSpeed: 0.5, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
+  { icon: Smartphone, nameKey: 'actVideoCalls', minSpeed: 3, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
+  { icon: Video, nameKey: 'actHdStreaming', minSpeed: 5, color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
+  { icon: Tv, nameKey: 'act4k', minSpeed: 25, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+  { icon: Gamepad2, nameKey: 'actGaming', minSpeed: 10, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
+  { icon: Cloud, nameKey: 'actCloudGaming', minSpeed: 35, color: 'text-teal-500', bgColor: 'bg-teal-500/10' },
+  { icon: FileVideo, nameKey: 'act8k', minSpeed: 100, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
+  { icon: Download, nameKey: 'actDownloads', minSpeed: 100, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
 ];
 
 interface SpeedComparisonProps {
@@ -26,6 +28,7 @@ interface SpeedComparisonProps {
 }
 
 export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
+  const { t } = useLanguage();
   const getSupportLevel = (minSpeed: number): 'excellent' | 'good' | 'poor' => {
     const ratio = downloadSpeed / minSpeed;
     if (ratio >= 3) return 'excellent';
@@ -33,21 +36,21 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
     return 'poor';
   };
 
-  const statusConfig = {
+  const statusConfig: Record<'excellent' | 'good' | 'poor', { labelKey: TranslationKey; dotColor: string; textColor: string; glow: string }> = {
     excellent: { 
-      label: 'Excellent', 
+      labelKey: 'qualityExcellent', 
       dotColor: 'bg-green-500',
       textColor: 'text-green-500',
       glow: 'shadow-green-500/50'
     },
     good: { 
-      label: 'Good', 
+      labelKey: 'qualityGood', 
       dotColor: 'bg-yellow-500',
       textColor: 'text-yellow-500',
       glow: 'shadow-yellow-500/50'
     },
     poor: { 
-      label: 'Limited', 
+      labelKey: 'levelLimited', 
       dotColor: 'bg-red-500',
       textColor: 'text-red-500',
       glow: 'shadow-red-500/50'
@@ -61,8 +64,8 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
           <Gamepad2 className="w-4 h-4 text-primary-foreground" />
         </div>
         <div>
-          <h3 className="font-semibold text-sm">What can you do?</h3>
-          <p className="text-xs text-muted-foreground">Based on your download speed</p>
+          <h3 className="font-semibold text-sm">{t('whatCanYouDo')}</h3>
+          <p className="text-xs text-muted-foreground">{t('basedOnDownload')}</p>
         </div>
       </div>
 
@@ -74,7 +77,7 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
 
           return (
             <motion.div
-              key={activity.name}
+              key={activity.nameKey}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
@@ -89,7 +92,7 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
                 <Icon className={cn("w-4 h-4", activity.color)} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium truncate">{activity.name}</p>
+                <p className="text-xs font-medium truncate">{t(activity.nameKey)}</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <div className={cn(
                     "w-1.5 h-1.5 rounded-full shadow-sm",
@@ -97,7 +100,7 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
                     status.glow
                   )} />
                   <span className={cn("text-[10px] font-medium", status.textColor)}>
-                    {status.label}
+                    {t(status.labelKey)}
                   </span>
                 </div>
               </div>
@@ -117,14 +120,14 @@ export function SpeedComparison({ downloadSpeed }: SpeedComparisonProps) {
           <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
           <p className="text-xs text-muted-foreground">
             {downloadSpeed >= 100 
-              ? "Your connection is blazing fast! Perfect for any activity."
+              ? t('rec100')
               : downloadSpeed >= 50 
-              ? "Great speed for most streaming and gaming needs."
+              ? t('rec50')
               : downloadSpeed >= 25
-              ? "Good for HD streaming and casual gaming."
+              ? t('rec25')
               : downloadSpeed >= 10
-              ? "Suitable for basic streaming and browsing."
-              : "Consider upgrading for better streaming quality."}
+              ? t('rec10')
+              : t('recLow')}
           </p>
         </div>
       </motion.div>

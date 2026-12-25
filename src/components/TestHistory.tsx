@@ -7,6 +7,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ExportHistory } from './ExportHistory';
 import { safeParseLocalStorage, SpeedTestHistorySchema } from '@/lib/localStorage';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface TestHistoryProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ interface TestHistoryProps {
 }
 
 export function TestHistory({ isOpen, onClose, onSelectResult }: TestHistoryProps) {
+  const { t } = useLanguage();
   const [history, setHistory] = useState<SpeedTestResult[]>([]);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
@@ -79,7 +81,7 @@ export function TestHistory({ isOpen, onClose, onSelectResult }: TestHistoryProp
             >
               <div className="flex flex-col h-full">
                 <div className="flex items-center justify-between p-4 border-b border-border">
-                  <h2 className="font-semibold">Test History</h2>
+                  <h2 className="font-semibold">{t('testHistory')}</h2>
                   <div className="flex items-center gap-1">
                     {history.length > 0 && (
                       <>
@@ -104,7 +106,7 @@ export function TestHistory({ isOpen, onClose, onSelectResult }: TestHistoryProp
                   <div className="p-4 space-y-2">
                     {history.length === 0 ? (
                       <div className="text-center py-12 text-muted-foreground">
-                        <p className="text-sm">No test history yet</p>
+                        <p className="text-sm">{t('noHistory')}</p>
                       </div>
                     ) : (
                       history.map((result, index) => {
@@ -184,10 +186,10 @@ export function TestHistory({ isOpen, onClose, onSelectResult }: TestHistoryProp
         isOpen={showClearConfirm}
         onClose={() => setShowClearConfirm(false)}
         onConfirm={clearHistory}
-        title="Clear History"
-        message="Are you sure you want to delete all test history? This action cannot be undone."
-        confirmText="Delete All"
-        cancelText="Cancel"
+        title={t('clearHistory')}
+        message={t('clearHistoryMsg')}
+        confirmText={t('deleteAll')}
+        cancelText={t('cancel')}
         variant="danger"
       />
     </>

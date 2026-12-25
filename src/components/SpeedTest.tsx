@@ -18,7 +18,8 @@ import { ScheduledTest } from './ScheduledTest';
 import { SettingsPanel } from './SettingsPanel';
 import { FloatingParticles } from './FloatingParticles';
 import { StabilityMonitor } from './StabilityMonitor';
-import { NetworkScoreGauge } from './NetworkScoreGauge';
+import { NetworkScoreGauge, getNetworkScore, getNetworkGrade } from './NetworkScoreGauge';
+import { LocalContextCard } from './LocalContextCard';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { Logo } from './Logo';
 
@@ -28,6 +29,9 @@ const LiveSpeedGraph = lazy(() =>
 );
 const ShareButton = lazy(() =>
   import('./ShareButton').then((m) => ({ default: m.ShareButton }))
+);
+const AiInsights = lazy(() =>
+  import('./AiInsights').then((m) => ({ default: m.AiInsights }))
 );
 import {
   History, Wifi, Square, ArrowDown, ArrowUp, Clock, Activity,
@@ -65,6 +69,10 @@ export function SpeedTest() {
   const prevPhaseRef = useRef(progress.phase);
 
   const displayResult = selectedResult || result;
+  const resultScore = displayResult
+    ? getNetworkScore(displayResult.download, displayResult.upload, displayResult.ping, displayResult.jitter)
+    : 0;
+  const resultGrade = displayResult ? getNetworkGrade(resultScore) : null;
   const showResults = displayResult && progress.phase === 'complete';
 
   useEffect(() => {
@@ -574,6 +582,12 @@ export function SpeedTest() {
                       jitter={displayResult.jitter}
                       className="mt-4"
                     />
+
+                    <LocalContextCard
+                      download={displayResult.download}
+                      countryCode={displayResult.client.country}
+                      className="mt-4"
+                    />
                   </div>
 
                   <motion.button
@@ -631,6 +645,14 @@ export function SpeedTest() {
                       </div>
                     )}
                   </div>
+
+                  <Suspense fallback={<div className="mt-3 h-24 rounded-2xl bg-muted/30 animate-pulse" />}>
+                    <AiInsights
+                      result={displayResult}
+                      grade={resultGrade?.grade ?? ''}
+                      score={resultScore}
+                    />
+                  </Suspense>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:gap-3 mt-4 sm:mt-6">

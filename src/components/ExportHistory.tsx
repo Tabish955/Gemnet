@@ -1,5 +1,6 @@
 import { Download, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
 import { SpeedTestResult } from '@/types/speedtest';
+import { useLanguage } from '@/i18n/LanguageContext';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ interface ExportHistoryProps {
 }
 
 export function ExportHistory({ history }: ExportHistoryProps) {
+  const { t } = useLanguage();
   const formatDate = (timestamp: number) => {
     return new Date(timestamp).toLocaleString();
   };
@@ -33,7 +35,7 @@ export function ExportHistory({ history }: ExportHistoryProps) {
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     downloadFile(blob, 'speedtest-history.json');
-    toast.success('Exported as JSON');
+    toast.success(t('exportedJson'));
   };
 
   const exportAsCSV = () => {
@@ -57,7 +59,7 @@ export function ExportHistory({ history }: ExportHistoryProps) {
 
     const blob = new Blob([csvContent], { type: 'text/csv' });
     downloadFile(blob, 'speedtest-history.csv');
-    toast.success('Exported as CSV');
+    toast.success(t('exportedCsv'));
   };
 
   const exportAsText = () => {
@@ -77,7 +79,7 @@ export function ExportHistory({ history }: ExportHistoryProps) {
 
     const blob = new Blob([content], { type: 'text/plain' });
     downloadFile(blob, 'speedtest-history.txt');
-    toast.success('Exported as Text');
+    toast.success(t('exportedText'));
   };
 
   const downloadFile = (blob: Blob, filename: string) => {
@@ -103,15 +105,15 @@ export function ExportHistory({ history }: ExportHistoryProps) {
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem onClick={exportAsJSON} className="gap-2">
           <FileJson className="w-4 h-4" />
-          Export as JSON
+          {t('exportAsJson')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsCSV} className="gap-2">
           <FileSpreadsheet className="w-4 h-4" />
-          Export as CSV
+          {t('exportAsCsv')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsText} className="gap-2">
           <FileText className="w-4 h-4" />
-          Export as Text
+          {t('exportAsText')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

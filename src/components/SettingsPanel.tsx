@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Settings, Volume2, VolumeX, Bell, BellOff, Zap, ZapOff, Eye, EyeOff } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { useSettings } from '@/hooks/useSettings';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -13,12 +14,13 @@ export function SettingsPanel({
   onClose,
 }: SettingsPanelProps) {
   const { settings, toggleSetting } = useSettings();
+  const { t } = useLanguage();
 
   const settingsItems = [
     {
       id: 'soundEnabled' as const,
-      title: 'Sound Effects',
-      description: 'Play sounds during test',
+      title: t('soundEffects'),
+      description: t('soundEffectsDesc'),
       icon: settings.soundEnabled ? Volume2 : VolumeX,
       iconColor: settings.soundEnabled ? 'text-speed-ping' : 'text-muted-foreground',
       iconBg: 'bg-speed-ping/10',
@@ -26,8 +28,8 @@ export function SettingsPanel({
     },
     {
       id: 'notificationsEnabled' as const,
-      title: 'Notifications',
-      description: 'Get alerts for tests',
+      title: t('notifications'),
+      description: t('notificationsDesc'),
       icon: settings.notificationsEnabled ? Bell : BellOff,
       iconColor: settings.notificationsEnabled ? 'text-speed-download' : 'text-muted-foreground',
       iconBg: 'bg-speed-download/10',
@@ -35,8 +37,8 @@ export function SettingsPanel({
     },
     {
       id: 'liteMode' as const,
-      title: 'Lite Mode',
-      description: 'Reduce animations',
+      title: t('liteMode'),
+      description: t('liteModeDesc'),
       icon: settings.liteMode ? ZapOff : Zap,
       iconColor: settings.liteMode ? 'text-muted-foreground' : 'text-speed-upload',
       iconBg: 'bg-speed-upload/10',
@@ -44,8 +46,8 @@ export function SettingsPanel({
     },
     {
       id: 'hideIp' as const,
-      title: 'Hide IP Address',
-      description: 'Keep your IP private',
+      title: t('hideIp'),
+      description: t('hideIpDesc'),
       icon: settings.hideIp ? EyeOff : Eye,
       iconColor: settings.hideIp ? 'text-muted-foreground' : 'text-primary',
       iconBg: 'bg-primary/10',
@@ -80,8 +82,8 @@ export function SettingsPanel({
                   <Settings className="w-4 h-4 text-primary-foreground" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-foreground text-sm">Settings</h2>
-                  <p className="text-[10px] text-muted-foreground">Customize your experience</p>
+                  <h2 className="font-semibold text-foreground text-sm">{t('settings')}</h2>
+                  <p className="text-[10px] text-muted-foreground">{t('customizeExperience')}</p>
                 </div>
               </div>
               <button

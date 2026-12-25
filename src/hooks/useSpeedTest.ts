@@ -74,24 +74,35 @@ export function useSpeedTest() {
       // === CONNECTING ===
       setProgress({ phase: 'connecting', progress: 0, currentSpeed: 0 });
       
-      let serverInfo = { colo: 'Edge', city: '', country: '', isp: 'Unknown', ip: '' };
+      let serverInfo = {
+        colo: 'Edge',
+        coloCity: '',
+        coloCountry: '',
+        city: '',
+        country: '',
+        clientCountry: '',
+        clientCity: '',
+        isp: 'Unknown',
+        ip: '',
+      };
       try {
         // Primary: Use the measurement API for basic info.
-        // NOTE: `colo` may be an object ({ iata, city, cca2, ... }) — use cfText
-        // so we always get a clean string like "IAD".
+        // NOTE: `colo` may be an object ({ iata, city, cca2, region, ... }) —
+        // parse both shapes so we can display the server's full location.
         const meta = await fetch(`${speedTestApi}/meta`);
         const cfData = await meta.json();
         const rawColo: unknown = cfData.colo;
-        const coloCity = rawColo && typeof rawColo === 'object'
-          ? cfText((rawColo as Record<string, unknown>).city, ['city', 'name'])
-          : '';
-        const coloCountry = rawColo && typeof rawColo === 'object'
-          ? cfText((rawColo as Record<string, unknown>).cca2, ['cca2', 'country'])
-          : '';
+        const coloObj = rawColo && typeof rawColo === 'object'
+          ? (rawColo as Record<string, unknown>)
+          : null;
         serverInfo = {
           colo: cfText(rawColo) || 'Edge',
-          city: cfText(cfData.city) || coloCity,
-          country: cfText(cfData.country) || coloCountry,
+          coloCity: coloObj ? cfText(coloObj.city, ['city', 'name']) : '',
+          coloCountry: coloObj ? cfText(coloObj.cca2, ['cca2', 'country']) : '',
+          city: cfText(cfData.city),
+          country: cfText(cfData.country),
+          clientCountry: cfText(cfData.country),
+          clientCity: cfText(cfData.city),
           isp: cfText(cfData.asOrganization) || 'Unknown',
           ip: cfText(cfData.clientIp),
         };
@@ -107,6 +118,10 @@ export function useSpeedTest() {
           if (ipData.city && ipData.region) {
             serverInfo.city = ipData.city;
             serverInfo.country = ipData.region;
+            serverInfo.clientCity = ipData.city;
+          }
+          if (ipData.country) {
+            serverInfo.clientCountry = ipData.country;
           }
         } catch {}
       } catch {}
@@ -145,12 +160,26 @@ export function useSpeedTest() {
         await new Promise(r => setTimeout(r, 100));
       }
       
-      // Calculate ping (average) and jitter (standard deviation)
-      const avgPing = pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length;
-      const variance = pingSamples.reduce((sum, p) => sum + Math.pow(p - avgPing, 2), 0) / pingSamples.length;
-      const jitter = Math.sqrt(variance);
+      // Calculate latency statistics:
+      // - Discard the first sample (TCP/TLS warm-up always inflates it)
+      // - Ping = median of remaining samples (robust against outliers)
+      // - Jitter = mean absolute difference between consecutive RTTs
+      //   (RFC 3550 style — the standard way network engineers express jitter)
+      const keptSamples = pingSamples.slice(1);
+      const medianPing = keptSamples.length > 0
+        ? (() => {
+            const sorted = [...keptSamples].sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+          })()
+        : (pingSamples[0] ?? 0);
+      let consecutiveDiff = 0;
+      for (let i = 1; i < keptSamples.length; i++) {
+        consecutiveDiff += Math.abs(keptSamples[i] - keptSamples[i - 1]);
+      }
+      const jitter = keptSamples.length > 1 ? consecutiveDiff / (keptSamples.length - 1) : 0;
       
-      const ping = Math.round(avgPing);
+      const ping = Math.round(medianPing);
       const jitterRounded = Math.round(jitter * 10) / 10;
       
       setProgress(prev => ({ ...prev, ping, jitter: jitterRounded }));
@@ -192,12 +221,16 @@ export function useSpeedTest() {
       // Start 8 parallel streams
       const downloadPromises = Array(8).fill(null).map(() => runDownloadStream());
       
+      // Cumulative byte snapshots for the sustained-throughput calculation
+      const downloadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
+      
       // Update progress every 200ms
       while (performance.now() - downloadStartTime < downloadDuration && !abortRef.current) {
         const elapsed = performance.now() - downloadStartTime;
         const elapsedSec = elapsed / 1000;
         const speedMbps = totalDownloadBytes > 0 ? (totalDownloadBytes * 8) / elapsedSec / 1000000 : 0;
         
+        downloadSnapshots.push({ elapsed, bytes: totalDownloadBytes });
         downloadData.push({ time: elapsedSec, speed: speedMbps });
         setLiveData(prev => ({ ...prev, downloadData: [...downloadData] }));
         
@@ -213,10 +246,21 @@ export function useSpeedTest() {
       downloadControllers.forEach(c => c.abort());
       await Promise.allSettled(downloadPromises);
       
-      const downloadElapsed = performance.now() - downloadStartTime;
-      const download = totalDownloadBytes > 0 
-        ? Math.round((totalDownloadBytes * 8) / (downloadElapsed / 1000) / 1000000 * 100) / 100
-        : 0;
+      // ACCURACY: TCP slow-start makes the first seconds unrepresentative.
+      // Report the SUSTAINED throughput over the measurement window that
+      // excludes the 2-second warm-up (falls back to the full window when
+      // the connection never ramped past it).
+      const WARMUP_S = 2;
+      const warmupSnapshot = downloadSnapshots.find(s => s.elapsed >= WARMUP_S * 1000);
+      const downloadEnd = downloadSnapshots[downloadSnapshots.length - 1];
+      let download = 0;
+      if (downloadEnd && downloadEnd.bytes > 0) {
+        if (warmupSnapshot && downloadEnd.elapsed - warmupSnapshot.elapsed >= 2000) {
+          download = Math.round(((downloadEnd.bytes - warmupSnapshot.bytes) * 8) / ((downloadEnd.elapsed - warmupSnapshot.elapsed) / 1000) / 1000000 * 100) / 100;
+        } else {
+          download = Math.round((downloadEnd.bytes * 8) / (downloadEnd.elapsed / 1000) / 1000000 * 100) / 100;
+        }
+      }
       
       setProgress(prev => ({ ...prev, download }));
       
@@ -303,6 +347,9 @@ export function useSpeedTest() {
       // Start 6 parallel upload streams
       const uploadPromises = Array(6).fill(null).map((_, i) => runUploadStream(i));
       
+      // Cumulative byte snapshots for the sustained-throughput calculation
+      const uploadSnapshots: Array<{ elapsed: number; bytes: number }> = [];
+      
       // Update progress every 150ms for smoother UI during upload
       while (performance.now() - uploadStartTime < uploadDuration && !abortRef.current) {
         const elapsed = performance.now() - uploadStartTime;
@@ -311,6 +358,8 @@ export function useSpeedTest() {
         // Use the ref value for most up-to-date bytes
         const currentBytes = uploadBytesRef.current;
         const speedMbps = currentBytes > 0 ? (currentBytes * 8) / elapsedSec / 1000000 : 0;
+        
+        uploadSnapshots.push({ elapsed, bytes: currentBytes });
         
         if (speedMbps > 0 || elapsed > 500) {
           uploadData.push({ time: elapsedSec, speed: speedMbps });
@@ -330,16 +379,33 @@ export function useSpeedTest() {
       uploadControllers.forEach(c => c.abort());
       await Promise.allSettled(uploadPromises);
       
-      const uploadElapsed = performance.now() - uploadStartTime;
-      const finalUploadBytes = uploadBytesRef.current;
-      const upload = finalUploadBytes > 0 
-        ? Math.round((finalUploadBytes * 8) / (uploadElapsed / 1000) / 1000000 * 100) / 100
-        : 0;
+      // ACCURACY: same sustained-throughput logic as the download phase —
+      // exclude the first 2 seconds (chunk ramp-up) from the final figure.
+      const UP_WARMUP_S = 2;
+      const upWarmupSnapshot = uploadSnapshots.find(s => s.elapsed >= UP_WARMUP_S * 1000);
+      const uploadEnd = uploadSnapshots[uploadSnapshots.length - 1];
+      let upload = 0;
+      if (uploadEnd && uploadEnd.bytes > 0) {
+        if (upWarmupSnapshot && uploadEnd.elapsed - upWarmupSnapshot.elapsed >= 2000) {
+          upload = Math.round(((uploadEnd.bytes - upWarmupSnapshot.bytes) * 8) / ((uploadEnd.elapsed - upWarmupSnapshot.elapsed) / 1000) / 1000000 * 100) / 100;
+        } else {
+          upload = Math.round((uploadEnd.bytes * 8) / (uploadEnd.elapsed / 1000) / 1000000 * 100) / 100;
+        }
+      }
 
       if (abortRef.current) return;
 
       // === COMPLETE ===
       const connectionType = getConnectionType();
+      
+      // Full server identity: "Cloudflare <city> (<IATA code>)".
+      // `colo` is now a nested object on /meta — its city gives the
+      // human-readable server location; the cf-meta-colo header (or iata
+      // key) supplies the airport code.
+      const coloCityName = serverInfo.coloCity;
+      const serverName = coloCityName && coloCityName.toLowerCase() !== serverInfo.colo.toLowerCase()
+        ? `Cloudflare ${coloCityName} (${serverInfo.colo})`
+        : `Cloudflare ${serverInfo.colo}`;
       
       const testResult: SpeedTestResult = {
         id: generateId(),
@@ -350,12 +416,14 @@ export function useSpeedTest() {
         jitter: jitterRounded,
         connectionType,
         server: {
-          name: `Cloudflare ${serverInfo.colo}`,
-          location: [serverInfo.city, serverInfo.country].filter(Boolean).join(', '),
+          name: serverName,
+          location: [serverInfo.coloCity, serverInfo.coloCountry].filter(Boolean).join(', '),
         },
         client: {
           isp: serverInfo.isp,
-          ip: serverInfo.ip ? serverInfo.ip.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)/, '***.***.***.$4') : undefined,
+          ip: serverInfo.ip || undefined,
+          country: serverInfo.clientCountry || undefined,
+          city: serverInfo.clientCity || undefined,
         },
         downloadData,
         uploadData,
