@@ -31,15 +31,15 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
           return el.classList.contains('share-ignore');
         },
         onclone: (clonedDoc, clonedElement) => {
-          // Create a professional styled wrapper
+          // Create a professional styled wrapper (Gemnet brand)
           clonedElement.style.cssText = `
-            background: linear-gradient(145deg, #0a0c12 0%, #12141c 50%, #0d0f14 100%);
+            background: linear-gradient(145deg, #050d33 0%, #0b1456 50%, #0a103d 100%);
             border-radius: 32px;
             padding: 32px;
-            border: 1px solid rgba(139, 92, 246, 0.2);
+            border: 1px solid rgba(0, 208, 240, 0.2);
             box-shadow: 
-              0 0 100px -20px rgba(139, 92, 246, 0.3),
-              0 0 60px -30px rgba(20, 184, 166, 0.2),
+              0 0 100px -20px rgba(0, 208, 240, 0.25),
+              0 0 60px -30px rgba(11, 20, 86, 0.6),
               inset 0 1px 0 rgba(255, 255, 255, 0.05);
           `;
           
@@ -50,7 +50,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
             inset: 0;
             border-radius: 32px;
             padding: 1px;
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.4) 0%, rgba(20, 184, 166, 0.4) 50%, rgba(251, 191, 36, 0.4) 100%);
+            background: linear-gradient(135deg, rgba(0, 208, 240, 0.4) 0%, rgba(59, 130, 246, 0.35) 50%, rgba(0, 208, 240, 0.4) 100%);
             -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
             mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
             -webkit-mask-composite: xor;
@@ -75,30 +75,29 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
                 width: 44px;
                 height: 44px;
                 border-radius: 14px;
-                background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%);
+                background: #0b1456;
+                border: 1px solid rgba(0, 208, 240, 0.3);
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 8px 32px -8px rgba(139, 92, 246, 0.5);
+                box-shadow: 0 8px 32px -8px rgba(0, 208, 240, 0.4);
               ">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
+                <img src="${window.location.origin}/gemnet-mark.png" alt="" style="width: 30px; height: auto;" crossorigin="anonymous" />
               </div>
               <div>
-                <div style="font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 700; color: #fff; letter-spacing: -0.02em;">SpeedTest Pro</div>
-                <div style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: rgba(255,255,255,0.5);">Professional Network Analysis</div>
+                <div style="font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 700; color: #fff; letter-spacing: -0.02em;">GEMNET</div>
+                <div style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: rgba(0, 208, 240, 0.8);">Internet Speed Test</div>
               </div>
             </div>
             <div style="
               padding: 6px 14px;
-              background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.15) 100%);
-              border: 1px solid rgba(139, 92, 246, 0.3);
+              background: linear-gradient(135deg, rgba(0, 208, 240, 0.15) 0%, rgba(0, 208, 240, 0.08) 100%);
+              border: 1px solid rgba(0, 208, 240, 0.3);
               border-radius: 100px;
               font-family: 'Inter', system-ui, sans-serif;
               font-size: 11px;
               font-weight: 600;
-              color: #a78bfa;
+              color: #00d0f0;
               letter-spacing: 0.05em;
             ">VERIFIED RESULT</div>
           `;
@@ -132,7 +131,7 @@ export function ShareButton({ targetRef, resultText }: ShareButtonProps) {
               <span style="font-size: 12px; color: rgba(255,255,255,0.4);">${dateStr}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px;">
-              <span style="font-size: 12px; color: rgba(255,255,255,0.4);">Powered by</span>
+              <span style="font-size: 12px; color: rgba(255,255,255,0.4);">Measurements by</span>
               <span style="font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7);">Cloudflare</span>
             </div>
           `;

@@ -35,8 +35,8 @@ export function LiveSpeedGraph({ data, currentSpeed, phase, className }: LiveSpe
   }, [chartData]);
 
   const gradientId = `speedGradient-${phase}`;
-  const lineColor = phase === 'download' ? 'hsl(220, 100%, 55%)' : 'hsl(160, 85%, 42%)';
-  const gradientStart = phase === 'download' ? 'hsl(220, 100%, 55%)' : 'hsl(160, 85%, 45%)';
+  const lineColor = phase === 'download' ? 'hsl(188, 100%, 45%)' : 'hsl(152, 75%, 42%)';
+  const gradientStart = phase === 'download' ? 'hsl(188, 100%, 45%)' : 'hsl(152, 75%, 42%)';
 
   return (
     <motion.div

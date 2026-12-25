@@ -1,74 +1,86 @@
-# Welcome to your Lovable project
+# Gemnet Speed Test
 
-## Project info
+A professional, white-label internet speed test portal branded for **Gemnet Enterprise
+Solutions (Pvt.) Ltd.** — the leading ISP of Hyderabad, Sindh, Pakistan
+([ges.net.pk](https://www.ges.net.pk/)).
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+The application is built on the original SpeedChecker source (React 19 + Vite 7 +
+TypeScript + Tailwind CSS 3 + shadcn/ui) and measures **real** download / upload / ping /
+jitter values through [Cloudflare's public speed-test backend](https://speed.cloudflare.com).
+No simulated or hardcoded results are used anywhere.
 
-## How can I edit this code?
+> **Authorization note** — this project is prepared for Gemnet branding, but it is **not**
+> an officially authorized Gemnet web property until written authorization and the final
+> production domain are provided by Gemnet Enterprise Solutions. Update the canonical/OG
+> URLs (see below) before going live.
 
-There are several ways of editing your application.
+## Features
 
-**Use Lovable**
+- ⚡ Real download & upload measurement (8 download / 6 upload parallel streams, 10s each)
+- 📶 Ping & jitter from 10 latency samples
+- 📈 Live speed graph (Recharts), A+–F network quality score, connection stability monitor
+- 🕐 Test history (localStorage, last 50 tests), CSV/JSON export, scheduled tests
+- 🌐 English / اردو (RTL) interface, light/dark/system theme
+- 🔊 Sound effects, celebrations, lite-mode for low-power devices
+- 📱 Mobile-first responsive layout (small phones → large desktops)
+- 🔍 SEO: semantic HTML, Open Graph, JSON-LD (WebApplication, Organization, FAQPage),
+  `sitemap.xml`, `robots.txt`, code-split vendor chunks
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Getting started
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Bun installed - [install Bun](https://bun.sh/docs/installation)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-bun install
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-bun run dev
+```bash
+npm install
+cp .env.example .env   # fill in your own Supabase values
+npm run dev            # http://localhost:8080
 ```
 
-**Edit a file directly in GitHub**
+Production build & preview:
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+```bash
+npm run build
+npm run preview
+```
 
-**Use GitHub Codespaces**
+## Environment variables
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+| Variable | Required | Purpose |
+|---|---|---|
+| `VITE_SUPABASE_PROJECT_ID` | optional | Supabase project ref (kept from the original project) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | optional | Supabase **publishable/anon** key only — never a service key |
+| `VITE_SUPABASE_URL` | optional | Supabase project URL |
 
-## What technologies are used for this project?
+The speed test itself needs **no credentials** — it talks to `speed.cloudflare.com`.
+A `.env` file with the original app's public anon key exists locally; it is **git-ignored**
+and must never be committed. Use `.env.example` as the template.
 
-This project is built with:
+## Before launch (deployment checklist)
 
-- Bun 1.3.4
-- Vite 7.2.7
-- TypeScript
-- React 19.2.1
-- shadcn-ui
-- Tailwind CSS
+1. Replace every `https://speedtest.ges.net.pk/` URL in `index.html`, `public/sitemap.xml`
+   and `public/robots.txt` with the final production domain.
+2. Refresh `public/og-image.png` if a different social banner is wanted.
+3. Obtain written authorization from Gemnet Enterprise Solutions for official use.
+4. Deploy to Vercel (or any static host): build command `npm run build`, output `dist`.
+   SPA fallback/rewrite (`/* → /index.html`) is required for `/methodology`, `/privacy`.
+5. Keep `VITE_*` values in the host's environment settings rather than in the repo.
 
-## How can I deploy this project?
+## Project structure
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+```
+src/
+  components/       # SpeedTest console + feature widgets + shadcn/ui
+  hooks/            # useSpeedTest (test engine), settings, sounds, i18n helpers
+  i18n/             # translations (en / ur)
+  integrations/     # supabase client (optional, from original project)
+  pages/            # Index, Methodology, Privacy, Settings, NotFound
+  types/            # speedtest types
+public/             # brand assets (favicon set, logos, og-image), robots, sitemap
+```
 
-## Can I connect a custom domain to my Lovable project?
+## Measurement methodology (summary)
 
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- **Ping/Jitter:** 10 sequential `GET /__down?bytes=0` requests → mean & standard deviation
+- **Download:** 8 parallel streams, progressive chunk sizes (1 MB → 25 MB), 10 s window,
+  bytes counted from every stream reader chunk
+- **Upload:** 6 parallel `POST /__up` streams, 256 KB → 2 MB chunks, 10 s window
+- Accuracy is within roughly ±5–10 % of line capability under normal conditions.
+  See the in-app **Methodology** page for details.

@@ -11,14 +11,14 @@ interface Activity {
 }
 
 const activities: Activity[] = [
-  { icon: Music, name: 'Music Streaming', minSpeed: 0.5, color: 'text-green-500', bgColor: 'bg-green-500/10' },
-  { icon: Smartphone, name: 'Video Calls', minSpeed: 3, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
-  { icon: Video, name: 'HD Streaming', minSpeed: 5, color: 'text-purple-500', bgColor: 'bg-purple-500/10' },
-  { icon: Tv, name: '4K Streaming', minSpeed: 25, color: 'text-pink-500', bgColor: 'bg-pink-500/10' },
-  { icon: Gamepad2, name: 'Online Gaming', minSpeed: 10, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
-  { icon: Cloud, name: 'Cloud Gaming', minSpeed: 35, color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
-  { icon: FileVideo, name: '8K Streaming', minSpeed: 100, color: 'text-red-500', bgColor: 'bg-red-500/10' },
-  { icon: Download, name: 'Large Downloads', minSpeed: 100, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
+  { icon: Music, name: 'Music Streaming', minSpeed: 0.5, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
+  { icon: Smartphone, name: 'Video Calls', minSpeed: 3, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
+  { icon: Video, name: 'HD Streaming', minSpeed: 5, color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
+  { icon: Tv, name: '4K Streaming', minSpeed: 25, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+  { icon: Gamepad2, name: 'Online Gaming', minSpeed: 10, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
+  { icon: Cloud, name: 'Cloud Gaming', minSpeed: 35, color: 'text-teal-500', bgColor: 'bg-teal-500/10' },
+  { icon: FileVideo, name: '8K Streaming', minSpeed: 100, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
+  { icon: Download, name: 'Large Downloads', minSpeed: 100, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
 ];
 
 interface SpeedComparisonProps {

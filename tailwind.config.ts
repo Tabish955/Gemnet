@@ -19,7 +19,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
       },
       colors: {
@@ -55,6 +55,12 @@ export default {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
+        },
+        /* Gemnet brand palette (from the official ges.net.pk logo) */
+        gemnet: {
+          navy: "hsl(var(--gemnet-navy))",
+          "navy-deep": "hsl(var(--gemnet-navy-deep))",
+          cyan: "hsl(var(--gemnet-cyan))",
         },
         "speed-download": "hsl(var(--speed-download))",
         "speed-upload": "hsl(var(--speed-upload))",

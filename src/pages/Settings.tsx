@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Zap, Volume2, VolumeX, Bell, BellOff, ZapOff, Eye, EyeOff, Info } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX, Bell, BellOff, ZapOff, Zap, Eye, EyeOff, Info } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { useSettings } from '@/hooks/useSettings';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Logo } from '@/components/Logo';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 export default function Settings() {
@@ -53,20 +54,24 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-background bg-gradient-mesh">
-      <header className="flex items-center justify-between px-4 py-4 border-b border-border/30 backdrop-blur-sm bg-background/80">
-        <div className="flex items-center gap-3">
-          <motion.button
-            onClick={() => navigate('/')}
-            className="p-2 rounded-xl hover:bg-muted/80 transition-colors"
-            whileTap={{ scale: 0.95 }}
-          >
-            <ArrowLeft className="w-5 h-5 text-foreground" />
-          </motion.button>
-          <h1 className="font-bold text-lg text-foreground">{t('settings')}</h1>
-        </div>
-        <div className="flex items-center gap-1">
-          <LanguageSwitcher />
-          <ThemeToggle />
+      <header className="sticky top-0 z-40 border-b border-border/40 backdrop-blur-md bg-background/85">
+        <div className="section-shell flex items-center justify-between py-2.5 sm:py-3">
+          <div className="flex items-center gap-3">
+            <motion.button
+              onClick={() => navigate('/')}
+              className="p-2 rounded-xl hover:bg-muted/80 transition-colors"
+              whileTap={{ scale: 0.95 }}
+              aria-label={t('backToSpeedTest')}
+            >
+              <ArrowLeft className="w-5 h-5 text-foreground rtl:rotate-180" />
+            </motion.button>
+            <Logo className="h-7" />
+            <h1 className="font-bold text-lg text-foreground">{t('settings')}</h1>
+          </div>
+          <div className="flex items-center gap-1">
+            <LanguageSwitcher />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

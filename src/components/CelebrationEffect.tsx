@@ -20,7 +20,7 @@ const colors = {
   poor: ['#ef4444', '#f87171', '#fca5a5'],
   fair: ['#f59e0b', '#fbbf24', '#fcd34d'],
   good: ['#10b981', '#34d399', '#6ee7b7'],
-  excellent: ['#8b5cf6', '#a78bfa', '#c4b5fd', '#10b981', '#fbbf24'],
+  excellent: ['#00d0f0', '#38bdf8', '#0ea5e9', '#10b981', '#fbbf24'],
 };
 
 export function CelebrationEffect({ trigger, quality }: CelebrationEffectProps) {
