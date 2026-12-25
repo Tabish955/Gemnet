@@ -5,6 +5,24 @@ import { getEndpointConfig } from '@/config/endpoints';
 
 const generateId = () => Math.random().toString(36).substring(2, 12);
 
+/**
+ * The measurement API's /meta endpoint returns some fields as plain strings
+ * and others as nested objects (e.g. colo: { iata, city, cca2, lat, lon }).
+ * This helper safely extracts a display string from either shape so the UI
+ * never renders "[object Object]".
+ */
+const cfText = (value: unknown, keys: string[] = ['iata', 'code', 'city', 'name']): string => {
+  if (typeof value === 'string') return value.trim();
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of keys) {
+      const candidate = record[key];
+      if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+    }
+  }
+  return '';
+};
+
 const initialProgress: TestProgress = {
   phase: 'idle',
   progress: 0,
@@ -56,17 +74,26 @@ export function useSpeedTest() {
       // === CONNECTING ===
       setProgress({ phase: 'connecting', progress: 0, currentSpeed: 0 });
       
-      let serverInfo = { colo: 'Unknown', city: '', country: '', isp: 'Unknown', ip: '' };
+      let serverInfo = { colo: 'Edge', city: '', country: '', isp: 'Unknown', ip: '' };
       try {
-        // Primary: Use the measurement API for basic info
+        // Primary: Use the measurement API for basic info.
+        // NOTE: `colo` may be an object ({ iata, city, cca2, ... }) — use cfText
+        // so we always get a clean string like "IAD".
         const meta = await fetch(`${speedTestApi}/meta`);
         const cfData = await meta.json();
+        const rawColo: unknown = cfData.colo;
+        const coloCity = rawColo && typeof rawColo === 'object'
+          ? cfText((rawColo as Record<string, unknown>).city, ['city', 'name'])
+          : '';
+        const coloCountry = rawColo && typeof rawColo === 'object'
+          ? cfText((rawColo as Record<string, unknown>).cca2, ['cca2', 'country'])
+          : '';
         serverInfo = {
-          colo: cfData.colo || 'Unknown',
-          city: cfData.city || '',
-          country: cfData.country || '',
-          isp: cfData.asOrganization || 'Unknown',
-          ip: cfData.clientIp || '',
+          colo: cfText(rawColo) || 'Edge',
+          city: cfText(cfData.city) || coloCity,
+          country: cfText(cfData.country) || coloCountry,
+          isp: cfText(cfData.asOrganization) || 'Unknown',
+          ip: cfText(cfData.clientIp),
         };
         
         // Secondary: Use the IP info service for more accurate ISP detection
@@ -98,7 +125,13 @@ export function useSpeedTest() {
         
         const start = performance.now();
         try {
-          await fetch(`${speedTestApi}/__down?bytes=0&r=${Math.random()}`, { cache: 'no-store' });
+          const res = await fetch(`${speedTestApi}/__down?bytes=0&r=${Math.random()}`, { cache: 'no-store' });
+          // The response carries the authoritative connected colo as a header
+          // (plain string — immune to any /meta shape changes).
+          const headerColo = res.headers.get('cf-meta-colo');
+          if (headerColo && headerColo.trim()) {
+            serverInfo.colo = headerColo.trim();
+          }
           const latency = performance.now() - start;
           pingSamples.push(latency);
           

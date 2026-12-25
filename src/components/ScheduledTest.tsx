@@ -116,16 +116,16 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 sm:p-6"
             onClick={onClose}
-          />
-          
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] max-w-md p-4 sm:p-6 bg-card border border-border rounded-2xl shadow-xl z-50 max-h-[85vh] overflow-y-auto"
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[85dvh] overflow-y-auto p-4 sm:p-6 bg-card border border-border rounded-2xl shadow-xl"
+            >
             <div className="flex items-center justify-between mb-5 sm:mb-6">
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -215,6 +215,7 @@ export function ScheduledTest({ isOpen, onClose, onStartTest }: ScheduledTestPro
                 <p className="text-[10px] sm:text-xs mt-1">Select an interval above to get started</p>
               </div>
             )}
+            </motion.div>
           </motion.div>
         </>
       )}

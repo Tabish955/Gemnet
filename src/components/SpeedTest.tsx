@@ -331,15 +331,12 @@ export function SpeedTest() {
                     whileTap={{ scale: 0.96 }}
                     aria-label={t('startTest')}
                   >
+                    {/* Compositor-only glow pulse (opacity on a dedicated layer) */}
+                    <span className="glow-halo" aria-hidden="true" />
                     <motion.div
                       className="absolute inset-0 rounded-full border-2 border-primary-foreground/30"
                       animate={{ scale: [1, 1.3], opacity: [0.6, 0] }}
                       transition={{ duration: 2, repeat: Infinity, ease: 'easeOut' }}
-                    />
-                    <motion.div
-                      className="absolute inset-0 rounded-full border border-primary-foreground/20"
-                      animate={{ scale: [1, 1.5], opacity: [0.4, 0] }}
-                      transition={{ duration: 2.5, repeat: Infinity, ease: 'easeOut', delay: 0.5 }}
                     />
                     <motion.div
                       className="absolute w-2 h-2 bg-primary-foreground rounded-full"
@@ -662,7 +659,7 @@ export function SpeedTest() {
         {!isRunning && (
           <>
             {/* Features */}
-            <section className="section-shell py-10 sm:py-16" aria-labelledby="features-title">
+            <section className="cv-auto section-shell py-10 sm:py-16" aria-labelledby="features-title">
               <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
                 <span className="kicker">{t('featuresKicker')}</span>
                 <h2 id="features-title" className="mt-3 text-2xl sm:text-4xl font-extrabold tracking-tight">
@@ -698,7 +695,7 @@ export function SpeedTest() {
             </section>
 
             {/* How it works */}
-            <section className="py-10 sm:py-16" aria-labelledby="steps-title">
+            <section className="cv-auto py-10 sm:py-16" aria-labelledby="steps-title">
               <div className="section-shell">
                 <div className="panel-navy relative overflow-hidden rounded-3xl border border-white/10 px-5 py-10 sm:px-10 sm:py-14">
                   <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" aria-hidden="true" />
@@ -746,7 +743,7 @@ export function SpeedTest() {
             </section>
 
             {/* FAQ */}
-            <section className="section-shell py-10 sm:py-16" aria-labelledby="faq-title">
+            <section className="cv-auto section-shell py-10 sm:py-16" aria-labelledby="faq-title">
               <div className="max-w-3xl mx-auto">
                 <div className="text-center mb-8 sm:mb-10">
                   <span className="kicker">{t('faqKicker')}</span>
@@ -776,7 +773,7 @@ export function SpeedTest() {
             </section>
 
             {/* CTA */}
-            <section className="section-shell pb-12 sm:pb-20" aria-labelledby="cta-title">
+            <section className="cv-auto section-shell pb-12 sm:pb-20" aria-labelledby="cta-title">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -926,7 +923,9 @@ export function SpeedTest() {
         onClose={() => setShowSettings(false)}
       />
 
-      {!settings.liteMode && <FloatingParticles />}
+      {/* Ambient particles: hidden in lite mode AND while measuring so the
+          test UI gets every bit of headroom on mid-range devices */}
+      {!settings.liteMode && !isRunning && <FloatingParticles />}
 
       {/* Screen-reader only live region for test phase announcements */}
       <span className="sr-only" aria-live="polite">{getPhaseLabel()}</span>

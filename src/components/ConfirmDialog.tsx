@@ -27,20 +27,23 @@ export function ConfirmDialog({
     <AnimatePresence>
       {isOpen && (
         <>
+          {/* Overlay doubles as the centering container — framer-motion's
+              transform animations never fight Tailwind translate classes,
+              so the dialog stays perfectly centered on every screen size. */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 sm:p-6"
             onClick={onClose}
-          />
-          
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vw] max-w-[320px] p-4 sm:p-6 bg-card border border-border rounded-2xl shadow-xl z-50"
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[320px] sm:max-w-sm max-h-[85dvh] overflow-y-auto p-4 sm:p-6 bg-card border border-border rounded-2xl shadow-xl"
+            >
             <button
               onClick={onClose}
               className="absolute top-3 right-3 p-1 rounded-lg hover:bg-muted transition-colors"
@@ -80,6 +83,7 @@ export function ConfirmDialog({
                 </Button>
               </div>
             </div>
+            </motion.div>
           </motion.div>
         </>
       )}
