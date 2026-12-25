@@ -43,15 +43,23 @@ npm run preview
 
 ## Environment variables
 
+**No API endpoints or credentials are hardcoded in the source code.** All external
+services are configured exclusively through environment variables — set them locally
+in a git-ignored `.env` (copy `.env.example`) and in
+**Vercel → Project → Settings → Environment Variables** for deployments.
+
 | Variable | Required | Purpose |
 |---|---|---|
+| `VITE_SPEEDTEST_API_URL` | **yes** | Base URL of the measurement API used for ping/download/upload tests (no trailing slash) |
+| `VITE_IPINFO_API_URL` | **yes** | IP / ISP lookup endpoint for the results card |
 | `VITE_SUPABASE_PROJECT_ID` | optional | Supabase project ref (kept from the original project) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | optional | Supabase **publishable/anon** key only — never a service key |
 | `VITE_SUPABASE_URL` | optional | Supabase project URL |
 
-The speed test itself needs **no credentials** — it talks to `speed.cloudflare.com`.
-A `.env` file with the original app's public anon key exists locally; it is **git-ignored**
-and must never be committed. Use `.env.example` as the template.
+If a required variable is missing, the speed test fails gracefully with a descriptive
+error in the browser console instead of silently misbehaving. Real values are never
+committed to the repository — copy them from your Vercel project settings or your
+local `.env`.
 
 ## Before launch (deployment checklist)
 
@@ -78,9 +86,9 @@ public/             # brand assets (favicon set, logos, og-image), robots, sitem
 
 ## Measurement methodology (summary)
 
-- **Ping/Jitter:** 10 sequential `GET /__down?bytes=0` requests → mean & standard deviation
+- **Ping/Jitter:** 10 sequential zero-byte requests to the measurement API → mean & standard deviation
 - **Download:** 8 parallel streams, progressive chunk sizes (1 MB → 25 MB), 10 s window,
   bytes counted from every stream reader chunk
-- **Upload:** 6 parallel `POST /__up` streams, 256 KB → 2 MB chunks, 10 s window
+- **Upload:** 6 parallel POST streams, 256 KB → 2 MB chunks, 10 s window
 - Accuracy is within roughly ±5–10 % of line capability under normal conditions.
   See the in-app **Methodology** page for details.

@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { SpeedTestResult, TestProgress, SpeedDataPoint, ConnectionType } from '@/types/speedtest';
 import { safeParseLocalStorage, SpeedTestHistorySchema } from '@/lib/localStorage';
+import { getEndpointConfig } from '@/config/endpoints';
 
 const generateId = () => Math.random().toString(36).substring(2, 12);
 
@@ -49,13 +50,16 @@ export function useSpeedTest() {
     const uploadData: SpeedDataPoint[] = [];
     
     try {
+      // Resolve external endpoints from environment variables (never hardcoded)
+      const { speedTestApi, ipInfoApi } = getEndpointConfig();
+
       // === CONNECTING ===
       setProgress({ phase: 'connecting', progress: 0, currentSpeed: 0 });
       
       let serverInfo = { colo: 'Unknown', city: '', country: '', isp: 'Unknown', ip: '' };
       try {
-        // Primary: Use Cloudflare for basic info
-        const meta = await fetch('https://speed.cloudflare.com/meta');
+        // Primary: Use the measurement API for basic info
+        const meta = await fetch(`${speedTestApi}/meta`);
         const cfData = await meta.json();
         serverInfo = {
           colo: cfData.colo || 'Unknown',
@@ -65,12 +69,12 @@ export function useSpeedTest() {
           ip: cfData.clientIp || '',
         };
         
-        // Secondary: Use ipinfo.io for more accurate ISP detection
+        // Secondary: Use the IP info service for more accurate ISP detection
         try {
-          const ipInfoRes = await fetch('https://ipinfo.io/json');
+          const ipInfoRes = await fetch(ipInfoApi);
           const ipData = await ipInfoRes.json();
           if (ipData.org) {
-            // ipinfo format is "AS12345 ISP Name", extract just the name
+            // IP info service format is "AS12345 ISP Name", extract just the name
             serverInfo.isp = ipData.org.replace(/^AS\d+\s*/, '') || serverInfo.isp;
           }
           if (ipData.city && ipData.region) {
@@ -94,7 +98,7 @@ export function useSpeedTest() {
         
         const start = performance.now();
         try {
-          await fetch(`https://speed.cloudflare.com/__down?bytes=0&r=${Math.random()}`, { cache: 'no-store' });
+          await fetch(`${speedTestApi}/__down?bytes=0&r=${Math.random()}`, { cache: 'no-store' });
           const latency = performance.now() - start;
           pingSamples.push(latency);
           
@@ -136,7 +140,7 @@ export function useSpeedTest() {
           try {
             const size = totalDownloadBytes < 5000000 ? 1000000 : 25000000;
             const response = await fetch(
-              `https://speed.cloudflare.com/__down?bytes=${size}&r=${Math.random()}`,
+              `${speedTestApi}/__down?bytes=${size}&r=${Math.random()}`,
               { signal: controller.signal, cache: 'no-store' }
             );
             
@@ -239,7 +243,7 @@ export function useSpeedTest() {
             
             const requestStart = performance.now();
             
-            await fetch('https://speed.cloudflare.com/__up', {
+            await fetch(`${speedTestApi}/__up`, {
               method: 'POST',
               body: blob,
               signal: controller.signal,

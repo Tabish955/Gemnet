@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getEndpointConfig } from '@/config/endpoints';
 
 interface StabilityData {
   timestamp: number;
@@ -34,8 +35,10 @@ export function StabilityMonitor({ isActive, className }: StabilityMonitorProps)
     const measureLatency = async () => {
       const start = performance.now();
       try {
+        // Resolve the measurement API from environment variables
+        const { speedTestApi } = getEndpointConfig();
         // Use a small fetch to measure latency
-        await fetch('https://speed.cloudflare.com/__down?bytes=0', {
+        await fetch(`${speedTestApi}/__down?bytes=0`, {
           method: 'HEAD',
           cache: 'no-store',
           mode: 'cors',
