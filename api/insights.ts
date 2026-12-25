@@ -1,23 +1,25 @@
 /**
- * Vercel Serverless Function — AI Insights proxy for Groq.
+ * Vercel Serverless Function — AI Insights proxy for OpenRouter.
  *
- * SECURITY: the Groq API key lives ONLY in the server-side environment
- * variable `GROQ_API_KEY` (set in Vercel → Project → Settings →
+ * SECURITY: the API key lives ONLY in the server-side environment
+ * variable `OPENROUTER_API_KEY` (set in Vercel → Project → Settings →
  * Environment Variables). It is NEVER exposed to the browser bundle —
- * that is why this endpoint exists instead of calling Groq from the
- * client. Optional `GROQ_MODEL` overrides the default model.
+ * that is why this endpoint exists instead of calling OpenRouter from
+ * the client. Optional `OPENROUTER_MODEL` overrides the default model.
+ *
+ * HISTORY: this proxy originally used Groq, but Groq's gpt-oss models
+ * frequently returned empty `message.content` (all tokens went to the
+ * separate `reasoning` field), producing "Empty completion" errors, and
+ * Groq's llama models were retired for free/developer tiers on
+ * 2026-08-16. OpenRouter's hosted instruct models don't have that issue.
  *
  * POST /api/insights   body: { measurements... }  →  { summary, verdict, tips }
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-// Groq retired llama-3.3-70b-versatile / llama-3.1-8b-instant for free and
-// developer tiers on 2026-08-16. Current production models (Groq Models page):
-//   openai/gpt-oss-120b — recommended replacement for the 70b versatile tier
-//   openai/gpt-oss-20b  — faster/cheaper fallback
-// GROQ_MODEL (optional) overrides the primary model.
-const DEFAULT_MODEL = 'openai/gpt-oss-120b';
-const FALLBACK_MODEL = 'openai/gpt-oss-20b';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_MODEL = 'meta-llama/llama-3.3-70b-instruct';
+const FALLBACK_MODEL = 'meta-llama/llama-3.1-8b-instruct';
 const REQUEST_TIMEOUT_MS = 25000;
 
 // Best-effort in-memory rate limit (per serverless instance)
@@ -122,21 +124,23 @@ function extractJson(content: string): { summary: string; verdict: string; tips:
   return null;
 }
 
-async function callGroq(model: string, system: string, user: string): Promise<string> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw Object.assign(new Error('GROQ_API_KEY not configured'), { code: 'NOT_CONFIGURED' });
-  }
-
+async function callOpenRouter(
+  model: string,
+  system: string,
+  user: string,
+  apiKey: string
+): Promise<string> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await fetch(OPENROUTER_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
+        // OpenRouter attribution headers (optional but recommended)
+        'X-Title': 'Gemnet Speed Test',
       },
       body: JSON.stringify({
         model,
@@ -152,26 +156,38 @@ async function callGroq(model: string, system: string, user: string): Promise<st
 
     if (!response.ok) {
       const text = await response.text().catch(() => '');
+      const code =
+        response.status === 401
+          ? 'AUTH'
+          : response.status === 402
+          ? 'CREDITS'
+          : response.status === 429
+          ? 'RATE'
+          : response.status === 404
+          ? 'MODEL'
+          : 'UPSTREAM';
       throw Object.assign(
-        new Error(`Groq API error ${response.status}: ${text.slice(0, 200)}`),
-        {
-          code:
-            response.status === 401
-              ? 'AUTH'
-              : response.status === 429
-              ? 'RATE'
-              : response.status === 404
-              ? 'MODEL'
-              : 'UPSTREAM',
-        }
+        new Error(`OpenRouter API error ${response.status}: ${text.slice(0, 200)}`),
+        { code }
       );
     }
 
     const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{ message?: { content?: string | null; reasoning?: string | null } }>;
+      error?: { message?: string };
     };
-    const content = data.choices?.[0]?.message?.content || '';
-    if (!content) throw Object.assign(new Error('Empty completion'), { code: 'UPSTREAM' });
+
+    if (data.error?.message) {
+      throw Object.assign(new Error(`OpenRouter API error: ${data.error.message.slice(0, 200)}`), {
+        code: 'UPSTREAM',
+      });
+    }
+
+    // Some router models split output between `content` and `reasoning`;
+    // prefer real content, fall back to reasoning text rather than failing.
+    const message = data.choices?.[0]?.message;
+    const content = (message?.content || message?.reasoning || '').trim();
+    if (!content) throw Object.assign(new Error('Empty completion'), { code: 'EMPTY' });
     return content;
   } finally {
     clearTimeout(timeout);
@@ -206,41 +222,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     locale: raw.locale === 'ur' ? 'ur' : 'en',
   };
 
-  if (!process.env.GROQ_API_KEY) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) {
     return res.status(503).json({
-      error: 'AI insights are not configured yet. Add the GROQ_API_KEY environment variable in Vercel (Settings → Environment Variables) and redeploy.',
+      error:
+        'AI insights are not configured yet. Add the OPENROUTER_API_KEY environment variable in Vercel (Settings → Environment Variables) and redeploy.',
     });
   }
 
   const { system, user } = buildPrompt(body);
 
-  // Try models in order; a 404 model_not_found (deprecation/plan change) or a
-  // transient upstream error moves to the next candidate automatically, so a
-  // future Groq deprecation degrades gracefully instead of breaking the card.
-  const primary = (process.env.GROQ_MODEL || DEFAULT_MODEL).trim();
+  // Try models in order; a 404 model_not_found or transient upstream error
+  // moves to the next candidate automatically so a future model retirement
+  // degrades gracefully instead of breaking the card.
+  const primary = (process.env.OPENROUTER_MODEL || DEFAULT_MODEL).trim();
   const candidates = Array.from(new Set([primary, DEFAULT_MODEL, FALLBACK_MODEL]));
 
   let content: string | null = null;
   let lastError: (Error & { code?: string }) | null = null;
   for (const model of candidates) {
     try {
-      content = await callGroq(model, system, user);
+      content = await callOpenRouter(model, system, user, apiKey);
       break;
     } catch (error) {
       const err = error as Error & { code?: string };
       lastError = err;
-      if (err.code === 'MODEL' || err.code === 'UPSTREAM') continue;
-      break; // AUTH / RATE / NOT_CONFIGURED: no point trying other models
+      if (err.code === 'MODEL' || err.code === 'UPSTREAM' || err.code === 'EMPTY') continue;
+      break; // AUTH / CREDITS / RATE: no point trying other models
     }
   }
 
   if (!content) {
     const err = lastError as (Error & { code?: string }) | null;
     if (err?.code === 'AUTH') {
-      return res.status(401).json({ error: 'Groq rejected the API key. Check the GROQ_API_KEY value in Vercel.' });
+      return res
+        .status(401)
+        .json({ error: 'OpenRouter rejected the API key. Check the OPENROUTER_API_KEY value in Vercel.' });
+    }
+    if (err?.code === 'CREDITS') {
+      return res
+        .status(402)
+        .json({ error: 'OpenRouter account has no credits for this model. Add credits or set OPENROUTER_MODEL to a free model.' });
     }
     if (err?.code === 'RATE') {
-      return res.status(429).json({ error: 'Groq rate limit reached — try again shortly.' });
+      return res.status(429).json({ error: 'OpenRouter rate limit reached — try again shortly.' });
     }
     return res.status(502).json({ error: `AI request failed: ${err?.message ?? 'unknown error'}` });
   }

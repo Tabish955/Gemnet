@@ -25,7 +25,7 @@ interface InsightsPayload {
  * AI Insights card.
  *
  * Calls the /api/insights serverless function (never Groq directly — the
- * API key stays server-side in the GROQ_API_KEY environment variable).
+ * API key stays server-side in the OPENROUTER_API_KEY environment variable).
  * The button is user-triggered so casual tests don't consume quota.
  */
 export function AiInsights({ result, grade, score, className }: AiInsightsProps) {
